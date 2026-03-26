@@ -2,20 +2,36 @@
 
 Utilities for analyzing, extracting, scaffolding, building, and shipping projects.
 
+**Primary purpose:** Accelerate AI agents working with codebases. All analyzers output
+JSON by default (machine-consumable) with optional `--markdown` for human review.
+
 ## Directory Structure
 
 ```
 Tools/
 ├── intake/             # Project intake tools
-├── analyzers/          # Code analysis tools
-├── extractors/         # Component extraction tools
+├── analyzers/          # Code analysis + AI context tools
+├── extractors/         # Component extraction tools (planned)
 ├── scaffolders/        # Project scaffolding tools
-├── validators/         # Validation tools
+├── validators/         # Validation tools (planned)
 ├── builders/           # Build and ship tools (Oryx, containerd)
-└── shippers/           # Artifact shipping tools
+└── shippers/           # Artifact shipping tools (planned)
 ```
 
 ## Quick Reference
+
+### The One-Shot Command
+
+```bash
+# Generate a complete AI-ready context for any project:
+python analyzers/context_compiler.py <project_path> --output context.json
+
+# Or human-readable:
+python analyzers/context_compiler.py <project_path> --markdown --output context.md
+```
+
+This runs ALL analyzers and compiles a single document an AI agent can consume
+to fully understand a project. Use this first, then drill into specifics.
 
 ### Intake
 
@@ -23,131 +39,104 @@ Tools/
 |------|---------|-------|
 | `git_intake.py` | Bring projects into Drydock | `python intake/git_intake.py <url_or_path> [--shallow] [--analyze]` |
 
-### Analyzers
+### Analyzers (AI Agent Tools)
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `structure_analyzer.py` | Map project structure | `python analyzers/structure_analyzer.py <path>` |
-| `dependency_analyzer.py` | Map imports/dependencies | `python analyzers/dependency_analyzer.py <path>` |
-| `platform_detector.py` | Detect project platforms (Oryx-style) | `python analyzers/platform_detector.py <path>` |
-| `git_analyzer.py` | Analyze git history for extraction insights | `python analyzers/git_analyzer.py <path> [--days 365]` |
+| Tool | What it answers | Output |
+|------|----------------|--------|
+| `context_compiler.py` | **Everything** (runs all analyzers) | JSON/md |
+| `codemap.py` | "What's in this codebase?" - files, classes, functions, entry points | JSON/md |
+| `interface_extractor.py` | "What does each module expose?" - public APIs, signatures | JSON/md |
+| `boundary_detector.py` | "Where should I cut?" - component clusters, bridge files, orphans | JSON/md |
+| `dependency_analyzer.py` | "What depends on what?" - external & internal deps (multi-lang) | JSON/md |
+| `structure_analyzer.py` | "How big/deep is this?" - file counts, types, sizes | JSON/md |
+| `platform_detector.py` | "What platforms/runtimes?" - Node, Python, Rust, Go, .NET, etc. | JSON/md |
+| `git_analyzer.py` | "What's stable/volatile?" - hot files, coupling, contributors | md/JSON |
 
-### Extractors
+### Usage Patterns
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `component_extractor.py` | Extract component files | `python extractors/component_extractor.py --config <plan.yaml>` |
-| `interface_extractor.py` | Extract interfaces only | `python extractors/interface_extractor.py <path> <class>` |
+```bash
+# Full context (one-shot, best for AI agents)
+python analyzers/context_compiler.py /path/to/project -o context.json
+
+# Quick code map
+python analyzers/codemap.py /path/to/project -o codemap.json
+
+# Just the public interfaces
+python analyzers/interface_extractor.py /path/to/project -o interfaces.json
+
+# Where to extract components
+python analyzers/boundary_detector.py /path/to/project -o boundaries.json
+
+# External dependencies
+python analyzers/dependency_analyzer.py /path/to/project --json -o deps.json
+
+# File structure overview
+python analyzers/structure_analyzer.py /path/to/project -o structure.md
+
+# Platform detection
+python analyzers/platform_detector.py /path/to/project --json -o platforms.json
+
+# Git history analysis (needs full clone, not --depth 1)
+python analyzers/git_analyzer.py /path/to/project --days 180 -o git.md
+```
 
 ### Scaffolders
 
 | Tool | Purpose | Usage |
 |------|---------|-------|
 | `project_scaffolder.py` | Create new project structure | `python scaffolders/project_scaffolder.py --name <name>` |
-| `module_scaffolder.py` | Create module boilerplate | `python scaffolders/module_scaffolder.py --name <name>` |
-
-### Validators
-
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `extraction_validator.py` | Validate extracted component | `python validators/extraction_validator.py <path>` |
-| `import_validator.py` | Check for broken imports | `python validators/import_validator.py <path>` |
 
 ### Builders
 
 | Tool | Purpose | Usage |
 |------|---------|-------|
 | `oryx_builder.py` | Build & ship with Oryx (Docker) | `python builders/oryx_builder.py build <path>` |
-| `containerd_builder.py` | Build & ship with containerd (Docker-free) | `python builders/containerd_builder.py build <path> -v <ver>` |
+| `containerd_builder.py` | Build & ship with containerd (Docker-free) | `python builders/containerd_builder.py build <path>` |
 
 See `builders/README.md` for detailed documentation.
+
+## Language Support
+
+| Language | codemap | interfaces | boundaries | dependencies |
+|----------|---------|------------|------------|-------------|
+| Python | Full AST | Full AST | imports | AST + stdlib |
+| JS/TS | Regex | Regex | imports | package.json |
+| Rust | Regex | Regex | use/mod | Cargo.toml |
+| Go | Regex | Regex | imports | go.mod |
+| C# | Regex | Partial | - | - |
+| Java | Regex | Partial | - | - |
 
 ## Workflow Integration
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                         DRYDOCK WORKFLOW                                │
-│                                                                         │
-│  INTAKE        ANALYSIS        EXTRACTION     ASSEMBLY    RELEASE  SHIP │
-│                                                                         │
-│  git_intake ─▶ structure_analyzer ─▶ extractors ─▶ Projects/ ─▶ Release/ │
-│               dependency_analyzer                   scaffolders     │    │
-│               platform_detector                                    ↓    │
-│               git_analyzer                          oryx_builder (Docker)│
-│                                                     containerd_builder   │
-│                                                                    ↓    │
-│                                                              Ocean/     │
-└─────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│                         DRYDOCK WORKFLOW                                   │
+│                                                                            │
+│  INTAKE          ANALYSIS                EXTRACTION    ASSEMBLY    SHIP    │
+│                                                                            │
+│  git_intake ──▶ context_compiler ──▶ (AI agent decides) ──▶ Projects/ ──▶ │
+│                  ├── codemap              boundary_detector    scaffolder  │
+│                  ├── interface_extractor   guides the cuts      │          │
+│                  ├── boundary_detector                          ▼          │
+│                  ├── dependency_analyzer              oryx_builder         │
+│                  ├── platform_detector                containerd_builder   │
+│                  └── git_analyzer                              ▼          │
+│                                                          Ocean/           │
+└────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## Requirements
+## Design Principles
 
-### Core Tools
-```bash
-pip install pathlib pyyaml
-```
-
-### Platform Detection (Python 3.11+)
-```bash
-# tomllib is built-in for Python 3.11+
-# For older versions:
-pip install tomli
-```
-
-### Builders (Oryx - Docker)
-```bash
-# Requires Docker
-docker pull mcr.microsoft.com/oryx/build:latest
-```
-
-### Builders (containerd - Docker-free)
-```bash
-# Requires containerd running
-sudo systemctl start containerd
-# Optional: BuildKit for Dockerfile-based builds
-# https://github.com/moby/buildkit
-```
+1. **JSON-first** - All tools default to JSON output for AI consumption
+2. **Composable** - Each tool does one thing; context_compiler orchestrates all
+3. **Fast** - Regex-based parsing for non-Python languages (no external deps)
+4. **No external deps** - Pure Python stdlib only (ast, re, json, pathlib)
+5. **Non-destructive** - Analyzers never modify the source project
 
 ## Adding New Tools
 
 1. Place in appropriate category folder
 2. Follow naming convention: `{action}_{target}.py`
-3. Include docstring with usage
-4. Update this README
-
-## Tool Categories
-
-### Intake
-Tools that bring external projects into the Drydock for analysis.
-- Input: Git URL or local path
-- Output: Project in `_intake/`, analysis folder in `_analysis/`
-
-### Analyzers
-Tools that examine projects and produce reports without modifying anything.
-- Input: Project path
-- Output: Reports (markdown, JSON)
-
-### Extractors
-Tools that pull components out of projects with clean boundaries.
-- Input: Project path + extraction config
-- Output: Extracted component in `_extraction/`
-
-### Scaffolders
-Tools that create new project/module structures.
-- Input: Name + type
-- Output: New project in `Projects/`
-
-### Validators
-Tools that verify extracted components or assembled projects.
-- Input: Component/project path
-- Output: Validation report
-
-### Builders
-Tools that build assembled projects into deployable artifacts.
-- Input: Project path
-- Output: Built artifacts (dist/, container images)
-
-### Shippers
-Tools that push artifacts to registries or deployment targets.
-- Input: Built artifact path
-- Output: Deployed artifact
+3. Output JSON by default, support `--markdown` flag
+4. Include docstring with usage
+5. Update this README
