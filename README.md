@@ -7,7 +7,10 @@
 </p>
 
 <p align="center">
-  <strong>Pure Python (stdlib only)</strong> · <strong>JSON-first output</strong> · <strong>MCP server included</strong> · <strong>Multi-language analysis</strong>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-blue.svg"></a>
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10+-green.svg">
+  <img alt="No Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib_only-brightgreen.svg">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-server_included-purple.svg">
 </p>
 
 ---
