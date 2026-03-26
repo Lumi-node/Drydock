@@ -1,6 +1,6 @@
 # Platform Detection: vscode
 
-**Path:** `/mnt/4TB_SSD_1/Microsoft/vscode`
+**Path:** `Ship_Yard/_intake/vscode`
 **Multi-platform:** No
 
 ## Detected Platforms

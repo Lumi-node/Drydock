@@ -9,6 +9,7 @@ JSON by default (machine-consumable) with optional `--markdown` for human review
 
 ```
 Tools/
+├── mcp_server.py       # MCP server (use analyzers from any AI assistant)
 ├── intake/             # Project intake tools
 ├── analyzers/          # Code analysis + AI context tools
 ├── extractors/         # Component extraction tools (planned)
@@ -17,6 +18,51 @@ Tools/
 ├── builders/           # Build and ship tools (Oryx, containerd)
 └── shippers/           # Artifact shipping tools (planned)
 ```
+
+## MCP Server (AI Assistant Integration)
+
+Use Drydock analyzers directly from Claude Code, Cursor, VS Code, or any MCP-compatible assistant.
+
+```bash
+# One-time setup
+pip install mcp
+```
+
+**Claude Code** (`~/.claude/settings.json`):
+```json
+{
+  "mcpServers": {
+    "drydock": {
+      "command": "python",
+      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`):
+```json
+{
+  "servers": {
+    "drydock": {
+      "command": "python",
+      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+    }
+  }
+}
+```
+
+**Available MCP tools:**
+
+| Tool | What it does |
+|------|-------------|
+| `drydock_context` | One-shot full analysis (runs all analyzers) |
+| `drydock_codemap` | Map files, classes, functions, entry points |
+| `drydock_boundaries` | Find component clusters and extraction risks |
+| `drydock_dependencies` | Map external and internal dependencies |
+| `drydock_interfaces` | Extract public API surfaces |
+| `drydock_structure` | File counts, types, sizes, depth |
+| `drydock_platforms` | Detect runtimes (Node, Python, Rust, Go, .NET) |
 
 ## Quick Reference
 

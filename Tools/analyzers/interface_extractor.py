@@ -67,7 +67,9 @@ def extract_python_interface(filepath: Path) -> Optional[dict]:
                         for elt in node.value.elts:
                             if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
                                 all_names.add(elt.value)
-                    interface["exports"] = sorted(all_names) if all_names else []
+                    interface["exports"] = [
+                        {"name": n} for n in sorted(all_names)
+                    ] if all_names else []
 
     for node in ast.iter_child_nodes(tree):
         # Skip private names
@@ -537,10 +539,14 @@ def format_markdown(data: dict) -> str:
             lines.append("")
 
         if iface.get("exports"):
-            lines.append("**Exports:** " + ", ".join(
-                f"`{e['name']}`" + (f" (from {e.get('from', '?')})" if e.get('from') else "")
-                for e in iface["exports"]
-            ))
+            export_strs = []
+            for e in iface["exports"]:
+                if isinstance(e, str):
+                    export_strs.append(f"`{e}`")
+                else:
+                    src = f" (from {e.get('from', '?')})" if e.get('from') else ""
+                    export_strs.append(f"`{e['name']}`{src}")
+            lines.append("**Exports:** " + ", ".join(export_strs))
             lines.append("")
 
         for cls in iface.get("classes", []):

@@ -1,0 +1,472 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" shape-rendering="crispEdges">
+  <!-- ============================================ -->
+  <!-- DRYDOCK - Retro 32-bit Pixel Art Banner      -->
+  <!-- Bird's eye view: ship being deconstructed    -->
+  <!-- ============================================ -->
+
+  <!-- LAYER 0: Deep ocean background -->
+  <rect width="1280" height="640" fill="#14283C"/>
+
+  <!-- LAYER 1: Ocean wave highlights -->
+  <g opacity="0.7">
+    <!-- Top ocean -->
+    <rect x="50" y="28" width="24" height="4" fill="#1E4060"/>
+    <rect x="140" y="52" width="20" height="4" fill="#2A5878"/>
+    <rect x="260" y="38" width="28" height="4" fill="#1E4060"/>
+    <rect x="500" y="44" width="24" height="4" fill="#2A5878"/>
+    <rect x="750" y="48" width="28" height="4" fill="#1E4060"/>
+    <rect x="1000" y="58" width="20" height="4" fill="#2A5878"/>
+    <rect x="1120" y="42" width="28" height="4" fill="#1E4060"/>
+    <rect x="100" y="92" width="20" height="4" fill="#2A5878"/>
+    <rect x="300" y="108" width="24" height="4" fill="#1E4060"/>
+    <rect x="700" y="112" width="24" height="4" fill="#2A5878"/>
+    <rect x="900" y="88" width="20" height="4" fill="#1E4060"/>
+    <rect x="1100" y="102" width="28" height="4" fill="#2A5878"/>
+    <rect x="200" y="148" width="24" height="4" fill="#1E4060"/>
+    <rect x="600" y="142" width="28" height="4" fill="#2A5878"/>
+    <rect x="800" y="152" width="24" height="4" fill="#1E4060"/>
+    <rect x="1200" y="158" width="24" height="4" fill="#2A5878"/>
+    <rect x="70" y="178" width="20" height="4" fill="#1E4060"/>
+    <rect x="550" y="182" width="20" height="4" fill="#2A5878"/>
+    <rect x="950" y="176" width="24" height="4" fill="#1E4060"/>
+    <rect x="350" y="168" width="20" height="4" fill="#2A5878"/>
+    <rect x="1050" y="172" width="28" height="4" fill="#1E4060"/>
+    <!-- Left ocean -->
+    <rect x="50" y="248" width="24" height="4" fill="#1E4060"/>
+    <rect x="150" y="298" width="20" height="4" fill="#2A5878"/>
+    <rect x="80" y="348" width="28" height="4" fill="#1E4060"/>
+    <rect x="200" y="398" width="20" height="4" fill="#2A5878"/>
+    <rect x="100" y="448" width="24" height="4" fill="#1E4060"/>
+    <rect x="250" y="498" width="20" height="4" fill="#2A5878"/>
+    <rect x="60" y="528" width="28" height="4" fill="#1E4060"/>
+    <rect x="300" y="278" width="24" height="4" fill="#2A5878"/>
+    <rect x="180" y="558" width="20" height="4" fill="#1E4060"/>
+    <rect x="120" y="378" width="16" height="4" fill="#2A5878"/>
+    <!-- Right ocean -->
+    <rect x="950" y="248" width="24" height="4" fill="#1E4060"/>
+    <rect x="1050" y="298" width="20" height="4" fill="#2A5878"/>
+    <rect x="980" y="348" width="28" height="4" fill="#1E4060"/>
+    <rect x="1100" y="398" width="20" height="4" fill="#2A5878"/>
+    <rect x="1000" y="448" width="24" height="4" fill="#1E4060"/>
+    <rect x="1150" y="498" width="20" height="4" fill="#2A5878"/>
+    <rect x="960" y="528" width="28" height="4" fill="#1E4060"/>
+    <rect x="1200" y="278" width="24" height="4" fill="#2A5878"/>
+    <rect x="1080" y="558" width="20" height="4" fill="#1E4060"/>
+    <rect x="1180" y="378" width="16" height="4" fill="#2A5878"/>
+    <!-- Bottom ocean -->
+    <rect x="100" y="612" width="20" height="4" fill="#2A5878"/>
+    <rect x="1100" y="618" width="24" height="4" fill="#1E4060"/>
+    <rect x="500" y="608" width="20" height="4" fill="#2A5878"/>
+    <rect x="800" y="622" width="28" height="4" fill="#1E4060"/>
+  </g>
+
+  <!-- LAYER 2: Small boats and buoys in the ocean -->
+  <!-- Tugboat 1 (left of dock) -->
+  <rect x="180" y="338" width="32" height="12" fill="#4A5568"/>
+  <rect x="188" y="333" width="12" height="8" fill="#B0B8C0"/>
+  <rect x="184" y="347" width="4" height="6" fill="#404850" opacity="0.6"/>
+  <!-- Tugboat 2 (right of dock) -->
+  <rect x="1020" y="308" width="26" height="10" fill="#4A5568"/>
+  <rect x="1026" y="303" width="10" height="7" fill="#B0B8C0"/>
+  <!-- Small boat (upper right) -->
+  <rect x="1100" y="240" width="18" height="8" fill="#506070"/>
+  <rect x="1106" y="236" width="6" height="6" fill="#C0C8D0"/>
+  <!-- Buoys -->
+  <rect x="290" y="232" width="6" height="6" fill="#D44030"/>
+  <rect x="940" y="238" width="6" height="6" fill="#D44030"/>
+  <rect x="620" y="198" width="6" height="6" fill="#E8A030"/>
+  <rect x="160" y="440" width="6" height="6" fill="#E8A030"/>
+
+  <!-- LAYER 3: Water reflections near dock entrance -->
+  <rect x="428" y="194" width="4" height="4" fill="#5BA3D9" opacity="0.4"/>
+  <rect x="500" y="198" width="4" height="4" fill="#7BC0E8" opacity="0.3"/>
+  <rect x="780" y="194" width="4" height="4" fill="#5BA3D9" opacity="0.4"/>
+  <rect x="840" y="198" width="4" height="4" fill="#7BC0E8" opacity="0.3"/>
+  <rect x="560" y="192" width="4" height="4" fill="#5BA3D9" opacity="0.3"/>
+  <rect x="700" y="196" width="4" height="4" fill="#7BC0E8" opacity="0.3"/>
+
+  <!-- LAYER 4: Dock structure -->
+  <!-- Left wall -->
+  <rect x="370" y="190" width="25" height="400" fill="#5C5F5F"/>
+  <rect x="391" y="190" width="4" height="375" fill="#727575"/>
+  <!-- Right wall -->
+  <rect x="885" y="190" width="25" height="400" fill="#5C5F5F"/>
+  <rect x="885" y="190" width="4" height="375" fill="#727575"/>
+  <!-- Bottom wall -->
+  <rect x="370" y="565" width="540" height="25" fill="#5C5F5F"/>
+  <rect x="395" y="565" width="490" height="4" fill="#727575"/>
+  <!-- Dock floor -->
+  <rect x="395" y="190" width="490" height="375" fill="#A89B87"/>
+  <!-- Dock floor texture details -->
+  <rect x="420" y="230" width="440" height="2" fill="#9E9080" opacity="0.4"/>
+  <rect x="420" y="320" width="440" height="2" fill="#9E9080" opacity="0.4"/>
+  <rect x="420" y="410" width="440" height="2" fill="#9E9080" opacity="0.4"/>
+  <rect x="420" y="500" width="440" height="2" fill="#9E9080" opacity="0.4"/>
+  <!-- Gate structures at dock entrance (caisson) -->
+  <rect x="395" y="184" width="60" height="14" fill="#484E4E"/>
+  <rect x="825" y="184" width="60" height="14" fill="#484E4E"/>
+  <!-- Gate hinge details -->
+  <rect x="395" y="184" width="6" height="14" fill="#585E5E"/>
+  <rect x="879" y="184" width="6" height="14" fill="#585E5E"/>
+  <!-- Safety lines (yellow dock markings) -->
+  <rect x="400" y="200" width="180" height="3" fill="#C8A830" opacity="0.5"/>
+  <rect x="700" y="200" width="180" height="3" fill="#C8A830" opacity="0.5"/>
+
+  <!-- LAYER 5: Keel blocks on dock floor (visible in gaps) -->
+  <rect x="614" y="210" width="12" height="8" fill="#505050"/>
+  <rect x="614" y="435" width="12" height="8" fill="#505050"/>
+  <rect x="614" y="448" width="12" height="8" fill="#505050"/>
+  <rect x="614" y="544" width="12" height="8" fill="#505050"/>
+
+  <!-- LAYER 6: Ship hull (bird's eye view, bow pointing up) -->
+  <!-- Bow taper (stepped pixel art - narrowing toward tip) -->
+  <rect x="615" y="218" width="10" height="10" fill="#A03828"/>
+  <rect x="605" y="228" width="30" height="10" fill="#9B3424"/>
+  <rect x="595" y="238" width="50" height="10" fill="#952E20"/>
+  <rect x="585" y="248" width="70" height="10" fill="#902A1E"/>
+  <rect x="575" y="258" width="90" height="10" fill="#8B261C"/>
+  <rect x="565" y="268" width="110" height="12" fill="#8B221A"/>
+  <!-- Main hull body -->
+  <rect x="565" y="280" width="110" height="150" fill="#8B2E1E"/>
+  <!-- Hull edge lines (gunwale visible from above) -->
+  <rect x="565" y="280" width="3" height="150" fill="#6B1810"/>
+  <rect x="672" y="280" width="3" height="150" fill="#6B1810"/>
+
+  <!-- LAYER 7: Ship deck details -->
+  <!-- Forward deck - INTACT (wooden planking) -->
+  <rect x="573" y="282" width="94" height="72" fill="#C4A265"/>
+  <!-- Deck planking lines -->
+  <rect x="573" y="294" width="94" height="1" fill="#B09050" opacity="0.5"/>
+  <rect x="573" y="306" width="94" height="1" fill="#B09050" opacity="0.5"/>
+  <rect x="573" y="318" width="94" height="1" fill="#B09050" opacity="0.5"/>
+  <rect x="573" y="330" width="94" height="1" fill="#B09050" opacity="0.5"/>
+  <rect x="573" y="342" width="94" height="1" fill="#B09050" opacity="0.5"/>
+  <!-- Bridge / wheelhouse superstructure -->
+  <rect x="606" y="286" width="26" height="20" fill="#A08848"/>
+  <rect x="610" y="288" width="18" height="16" fill="#8B7838"/>
+  <rect x="614" y="290" width="10" height="4" fill="#C8D8E8" opacity="0.6"/>
+  <!-- Cargo hatch 1 -->
+  <rect x="582" y="318" width="20" height="16" fill="#9B8B55"/>
+  <rect x="584" y="320" width="16" height="12" fill="#8B7B45"/>
+  <!-- Cargo hatch 2 -->
+  <rect x="636" y="318" width="20" height="16" fill="#9B8B55"/>
+  <rect x="638" y="320" width="16" height="12" fill="#8B7B45"/>
+  <!-- Winch/equipment on forward deck -->
+  <rect x="610" y="340" width="12" height="8" fill="#808070"/>
+
+  <!-- Midship section - DECK REMOVED, showing internal structure -->
+  <rect x="573" y="362" width="94" height="58" fill="#252A2A"/>
+  <!-- Central keel line (longitudinal) -->
+  <rect x="618" y="362" width="4" height="58" fill="#404848"/>
+  <!-- Transverse ribs / frames -->
+  <rect x="573" y="367" width="94" height="3" fill="#404848"/>
+  <rect x="573" y="377" width="94" height="3" fill="#404848"/>
+  <rect x="573" y="387" width="94" height="3" fill="#404848"/>
+  <rect x="573" y="397" width="94" height="3" fill="#404848"/>
+  <rect x="573" y="407" width="94" height="3" fill="#404848"/>
+  <!-- Stringers (longitudinal members) -->
+  <rect x="590" y="362" width="2" height="58" fill="#383E3E"/>
+  <rect x="648" y="362" width="2" height="58" fill="#383E3E"/>
+  <!-- Bilge/bottom hull visible -->
+  <rect x="575" y="370" width="8" height="44" fill="#1E2222"/>
+  <rect x="657" y="370" width="8" height="44" fill="#1E2222"/>
+
+  <!-- GAP: Stern has been separated (y=430 to y=458, dock floor visible) -->
+  <!-- Cut line indicators -->
+  <rect x="565" y="428" width="110" height="2" fill="#D44030" opacity="0.5"/>
+
+  <!-- SEPARATED STERN SECTION (being moved/worked on) -->
+  <rect x="565" y="458" width="110" height="88" fill="#6B2218"/>
+  <!-- Stern hull edges -->
+  <rect x="565" y="458" width="3" height="88" fill="#581810"/>
+  <rect x="672" y="458" width="3" height="88" fill="#581810"/>
+  <!-- Stern deck (partially intact) -->
+  <rect x="573" y="462" width="94" height="50" fill="#B09050"/>
+  <!-- Stern planking -->
+  <rect x="573" y="474" width="94" height="1" fill="#A08040" opacity="0.5"/>
+  <rect x="573" y="486" width="94" height="1" fill="#A08040" opacity="0.5"/>
+  <rect x="573" y="498" width="94" height="1" fill="#A08040" opacity="0.5"/>
+  <!-- Aft deckhouse / engine room housing -->
+  <rect x="590" y="516" width="56" height="22" fill="#807040"/>
+  <rect x="594" y="518" width="48" height="18" fill="#706030"/>
+  <!-- Funnel/stack base -->
+  <rect x="612" y="520" width="14" height="14" fill="#505050"/>
+  <rect x="614" y="522" width="10" height="10" fill="#404040"/>
+  <!-- Stern railing -->
+  <rect x="573" y="543" width="94" height="2" fill="#8B6830"/>
+
+  <!-- LAYER 8: Removed parts on dock floor -->
+  <!-- Right side of ship - salvaged components -->
+  <!-- Removed deck plates (stacked) -->
+  <rect x="700" y="290" width="52" height="30" fill="#B09B65"/>
+  <rect x="704" y="294" width="44" height="22" fill="#C4A870"/>
+  <!-- Second deck plate section -->
+  <rect x="700" y="338" width="42" height="24" fill="#A89055"/>
+  <!-- Engine block / heavy machinery -->
+  <rect x="710" y="385" width="38" height="38" fill="#606868"/>
+  <rect x="714" y="389" width="30" height="30" fill="#505858"/>
+  <rect x="722" y="397" width="14" height="14" fill="#404848"/>
+  <!-- Propeller shaft -->
+  <rect x="762" y="310" width="8" height="56" fill="#707878"/>
+  <rect x="760" y="310" width="12" height="4" fill="#808888"/>
+  <rect x="760" y="362" width="12" height="4" fill="#808888"/>
+  <!-- Small fittings / parts -->
+  <rect x="772" y="392" width="18" height="14" fill="#808888"/>
+  <rect x="772" y="415" width="14" height="10" fill="#909898"/>
+  <!-- Blue container (tools/supplies) -->
+  <rect x="700" y="445" width="50" height="28" fill="#2868A0"/>
+  <rect x="704" y="449" width="42" height="20" fill="#3878B0"/>
+  <!-- Cable coils (circles approximated as small squares) -->
+  <rect x="766" y="448" width="12" height="12" fill="#404040"/>
+  <rect x="768" y="450" width="8" height="8" fill="#585858"/>
+
+  <!-- Left side of ship - more parts -->
+  <!-- Steel hull section -->
+  <rect x="416" y="310" width="48" height="32" fill="#808888"/>
+  <rect x="420" y="314" width="40" height="24" fill="#707878"/>
+  <!-- Equipment crate -->
+  <rect x="430" y="375" width="32" height="28" fill="#608068"/>
+  <rect x="434" y="379" width="24" height="20" fill="#507058"/>
+  <!-- Anchor and chain -->
+  <rect x="418" y="438" width="16" height="20" fill="#505858"/>
+  <rect x="422" y="442" width="8" height="8" fill="#404848"/>
+  <rect x="434" y="444" width="20" height="3" fill="#404848"/>
+  <!-- Mast section (laid horizontal) -->
+  <rect x="416" y="490" width="6" height="50" fill="#707060"/>
+
+  <!-- LAYER 9: Gantry cranes (bird's eye view) -->
+  <!-- Crane 1 (left wall, upper) -->
+  <rect x="374" y="272" width="24" height="24" fill="#D8B830"/>
+  <rect x="378" y="276" width="16" height="16" fill="#E8C840"/>
+  <rect x="398" y="280" width="76" height="6" fill="#C0A028"/>
+  <rect x="398" y="278" width="6" height="10" fill="#A88820"/>
+  <rect x="468" y="278" width="6" height="10" fill="#A88820"/>
+  <!-- Crane 2 (left wall, lower) -->
+  <rect x="374" y="432" width="24" height="24" fill="#D8B830"/>
+  <rect x="378" y="436" width="16" height="16" fill="#E8C840"/>
+  <rect x="398" y="440" width="66" height="6" fill="#C0A028"/>
+  <rect x="398" y="438" width="6" height="10" fill="#A88820"/>
+  <rect x="458" y="438" width="6" height="10" fill="#A88820"/>
+  <!-- Crane 3 (right wall, upper) -->
+  <rect x="882" y="272" width="24" height="24" fill="#D8B830"/>
+  <rect x="886" y="276" width="16" height="16" fill="#E8C840"/>
+  <rect x="806" y="280" width="76" height="6" fill="#C0A028"/>
+  <rect x="806" y="278" width="6" height="10" fill="#A88820"/>
+  <rect x="876" y="278" width="6" height="10" fill="#A88820"/>
+  <!-- Crane 4 (right wall, lower) -->
+  <rect x="882" y="432" width="24" height="24" fill="#D8B830"/>
+  <rect x="886" y="436" width="16" height="16" fill="#E8C840"/>
+  <rect x="816" y="440" width="66" height="6" fill="#C0A028"/>
+  <rect x="816" y="438" width="6" height="10" fill="#A88820"/>
+  <rect x="876" y="438" width="6" height="10" fill="#A88820"/>
+
+  <!-- Bollards on dock floor (mooring points) -->
+  <rect x="404" y="260" width="8" height="8" fill="#383838"/>
+  <rect x="404" y="355" width="8" height="8" fill="#383838"/>
+  <rect x="404" y="470" width="8" height="8" fill="#383838"/>
+  <rect x="404" y="530" width="8" height="8" fill="#383838"/>
+  <rect x="870" y="260" width="8" height="8" fill="#383838"/>
+  <rect x="870" y="355" width="8" height="8" fill="#383838"/>
+  <rect x="870" y="470" width="8" height="8" fill="#383838"/>
+  <rect x="870" y="530" width="8" height="8" fill="#383838"/>
+
+  <!-- LAYER 10: Workers (tiny colored figures) -->
+  <!-- Near left-side parts -->
+  <rect x="448" y="335" width="6" height="6" fill="#D44030"/>
+  <rect x="462" y="382" width="6" height="6" fill="#3088D0"/>
+  <rect x="440" y="450" width="6" height="6" fill="#30B868"/>
+  <!-- Near right-side parts -->
+  <rect x="696" y="348" width="6" height="6" fill="#E8A030"/>
+  <rect x="732" y="410" width="6" height="6" fill="#D060D0"/>
+  <rect x="720" y="470" width="6" height="6" fill="#D44030"/>
+  <!-- On dock floor near ship -->
+  <rect x="536" y="340" width="6" height="6" fill="#3088D0"/>
+  <rect x="680" y="400" width="6" height="6" fill="#30B868"/>
+  <!-- Near bottom of dock -->
+  <rect x="610" y="552" width="6" height="6" fill="#E8A030"/>
+  <rect x="640" y="548" width="6" height="6" fill="#3088D0"/>
+  <rect x="580" y="555" width="6" height="6" fill="#D44030"/>
+  <!-- Near crane 3 -->
+  <rect x="800" y="300" width="6" height="6" fill="#30B868"/>
+
+  <!-- LAYER 11: HUD / scene framing lines -->
+  <rect x="0" y="174" width="1280" height="2" fill="#4A8090" opacity="0.3"/>
+  <rect x="0" y="608" width="1280" height="2" fill="#4A8090" opacity="0.3"/>
+
+  <!-- LAYER 12: Title "DRYDOCK" - pixel art text -->
+  <!-- Shadow layer (offset +3,+3) -->
+  <g transform="translate(356, 33)" fill="#503808" opacity="0.7">
+    <!-- D -->
+    <g>
+      <rect x="0" y="0" width="56" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="56" y="14" width="14" height="70"/>
+      <rect x="0" y="84" width="56" height="14"/>
+    </g>
+    <!-- R -->
+    <g transform="translate(84,0)">
+      <rect x="0" y="0" width="14" height="98"/>
+      <rect x="14" y="0" width="42" height="14"/>
+      <rect x="56" y="14" width="14" height="28"/>
+      <rect x="14" y="42" width="42" height="14"/>
+      <rect x="28" y="56" width="14" height="14"/>
+      <rect x="42" y="70" width="14" height="14"/>
+      <rect x="56" y="84" width="14" height="14"/>
+    </g>
+    <!-- Y -->
+    <g transform="translate(168,0)">
+      <rect x="0" y="0" width="14" height="28"/>
+      <rect x="56" y="0" width="14" height="28"/>
+      <rect x="14" y="28" width="14" height="14"/>
+      <rect x="42" y="28" width="14" height="14"/>
+      <rect x="28" y="42" width="14" height="56"/>
+    </g>
+    <!-- D -->
+    <g transform="translate(252,0)">
+      <rect x="0" y="0" width="56" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="56" y="14" width="14" height="70"/>
+      <rect x="0" y="84" width="56" height="14"/>
+    </g>
+    <!-- O -->
+    <g transform="translate(336,0)">
+      <rect x="14" y="0" width="42" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="56" y="14" width="14" height="70"/>
+      <rect x="14" y="84" width="42" height="14"/>
+    </g>
+    <!-- C -->
+    <g transform="translate(420,0)">
+      <rect x="14" y="0" width="42" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="14" y="84" width="42" height="14"/>
+    </g>
+    <!-- K -->
+    <g transform="translate(504,0)">
+      <rect x="0" y="0" width="14" height="98"/>
+      <rect x="56" y="0" width="14" height="14"/>
+      <rect x="42" y="14" width="14" height="14"/>
+      <rect x="28" y="28" width="14" height="14"/>
+      <rect x="14" y="42" width="14" height="14"/>
+      <rect x="28" y="56" width="14" height="14"/>
+      <rect x="42" y="70" width="14" height="14"/>
+      <rect x="56" y="84" width="14" height="14"/>
+    </g>
+  </g>
+
+  <!-- Main text layer -->
+  <g transform="translate(353, 30)" fill="#F0E070">
+    <!-- D -->
+    <g>
+      <rect x="0" y="0" width="56" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="56" y="14" width="14" height="70"/>
+      <rect x="0" y="84" width="56" height="14"/>
+    </g>
+    <!-- R -->
+    <g transform="translate(84,0)">
+      <rect x="0" y="0" width="14" height="98"/>
+      <rect x="14" y="0" width="42" height="14"/>
+      <rect x="56" y="14" width="14" height="28"/>
+      <rect x="14" y="42" width="42" height="14"/>
+      <rect x="28" y="56" width="14" height="14"/>
+      <rect x="42" y="70" width="14" height="14"/>
+      <rect x="56" y="84" width="14" height="14"/>
+    </g>
+    <!-- Y -->
+    <g transform="translate(168,0)">
+      <rect x="0" y="0" width="14" height="28"/>
+      <rect x="56" y="0" width="14" height="28"/>
+      <rect x="14" y="28" width="14" height="14"/>
+      <rect x="42" y="28" width="14" height="14"/>
+      <rect x="28" y="42" width="14" height="56"/>
+    </g>
+    <!-- D -->
+    <g transform="translate(252,0)">
+      <rect x="0" y="0" width="56" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="56" y="14" width="14" height="70"/>
+      <rect x="0" y="84" width="56" height="14"/>
+    </g>
+    <!-- O -->
+    <g transform="translate(336,0)">
+      <rect x="14" y="0" width="42" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="56" y="14" width="14" height="70"/>
+      <rect x="14" y="84" width="42" height="14"/>
+    </g>
+    <!-- C -->
+    <g transform="translate(420,0)">
+      <rect x="14" y="0" width="42" height="14"/>
+      <rect x="0" y="14" width="14" height="70"/>
+      <rect x="14" y="84" width="42" height="14"/>
+    </g>
+    <!-- K -->
+    <g transform="translate(504,0)">
+      <rect x="0" y="0" width="14" height="98"/>
+      <rect x="56" y="0" width="14" height="14"/>
+      <rect x="42" y="14" width="14" height="14"/>
+      <rect x="28" y="28" width="14" height="14"/>
+      <rect x="14" y="42" width="14" height="14"/>
+      <rect x="28" y="56" width="14" height="14"/>
+      <rect x="42" y="70" width="14" height="14"/>
+      <rect x="56" y="84" width="14" height="14"/>
+    </g>
+  </g>
+
+  <!-- Text highlight (top edge shine on letters) -->
+  <g transform="translate(353, 30)" fill="#F8F0A0" opacity="0.4">
+    <rect x="0" y="0" width="56" height="3"/>
+    <rect x="84" y="0" width="56" height="3"/>
+    <rect x="168" y="0" width="14" height="3"/>
+    <rect x="224" y="0" width="14" height="3"/>
+    <rect x="252" y="0" width="56" height="3"/>
+    <rect x="350" y="0" width="42" height="3"/>
+    <rect x="434" y="0" width="42" height="3"/>
+    <rect x="504" y="0" width="14" height="3"/>
+    <rect x="560" y="0" width="14" height="3"/>
+  </g>
+
+  <!-- LAYER 13: Subtitle -->
+  <text x="640" y="152" text-anchor="middle"
+        font-family="'Courier New', 'Lucida Console', monospace"
+        font-size="16" font-weight="bold" fill="#6BA8C8" letter-spacing="4"
+        style="text-rendering: geometricPrecision">DECONSTRUCT &#183; ANALYZE &#183; REBUILD &#183; SHIP</text>
+
+  <!-- Subtle underline decoration -->
+  <rect x="410" y="160" width="460" height="1" fill="#4A8090" opacity="0.3"/>
+
+  <!-- LAYER 14: Retro scanline overlay (sparse, for CRT feel) -->
+  <g opacity="0.04" fill="#000000">
+    <rect x="0" y="2" width="1280" height="1"/>
+    <rect x="0" y="6" width="1280" height="1"/>
+    <rect x="0" y="10" width="1280" height="1"/>
+    <rect x="0" y="14" width="1280" height="1"/>
+    <rect x="0" y="18" width="1280" height="1"/>
+    <rect x="0" y="22" width="1280" height="1"/>
+    <rect x="0" y="26" width="1280" height="1"/>
+    <rect x="0" y="30" width="1280" height="1"/>
+    <rect x="0" y="34" width="1280" height="1"/>
+    <rect x="0" y="38" width="1280" height="1"/>
+    <rect x="0" y="42" width="1280" height="1"/>
+    <rect x="0" y="46" width="1280" height="1"/>
+    <rect x="0" y="50" width="1280" height="1"/>
+    <rect x="0" y="54" width="1280" height="1"/>
+    <rect x="0" y="58" width="1280" height="1"/>
+    <rect x="0" y="62" width="1280" height="1"/>
+    <rect x="0" y="66" width="1280" height="1"/>
+    <rect x="0" y="70" width="1280" height="1"/>
+    <rect x="0" y="74" width="1280" height="1"/>
+    <rect x="0" y="78" width="1280" height="1"/>
+  </g>
+
+  <!-- LAYER 15: Frame border (retro game screen edge) -->
+  <rect x="0" y="0" width="1280" height="640" fill="none" stroke="#0A1420" stroke-width="6"/>
+  <rect x="4" y="4" width="1272" height="632" fill="none" stroke="#1A3050" stroke-width="2"/>
+
+  <!-- Corner pixel details (retro decoration) -->
+  <rect x="8" y="8" width="8" height="8" fill="#2A5070"/>
+  <rect x="1264" y="8" width="8" height="8" fill="#2A5070"/>
+  <rect x="8" y="624" width="8" height="8" fill="#2A5070"/>
+  <rect x="1264" y="624" width="8" height="8" fill="#2A5070"/>
+</svg>

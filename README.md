@@ -1,29 +1,159 @@
-# Drydock
+<p align="center">
+  <img src="assets/Drydock.jpg" alt="Drydock Banner" width="100%"/>
+</p>
 
-A large-scale staging environment for deconstructing, analyzing, and reconstructing software architectures.
+<p align="center">
+  <em>An agentic toolchest for deconstructing, analyzing, and reconstructing software architectures.</em>
+</p>
+
+<p align="center">
+  <strong>Pure Python (stdlib only)</strong> · <strong>JSON-first output</strong> · <strong>MCP server included</strong> · <strong>Multi-language analysis</strong>
+</p>
+
+---
+
+## Use It From Your AI Assistant (MCP)
+
+Drydock ships as an **MCP server** — plug it into Claude Code, Cursor, VS Code, or any MCP-compatible assistant and use the analyzers as native tool calls.
+
+```bash
+pip install mcp
+```
+
+**Claude Code** (`~/.claude/settings.json`):
+```json
+{
+  "mcpServers": {
+    "drydock": {
+      "command": "python",
+      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`):
+```json
+{
+  "servers": {
+    "drydock": {
+      "command": "python",
+      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+    }
+  }
+}
+```
+
+Then just ask your AI assistant: *"Analyze the boundaries of this project"* — it calls `drydock_boundaries` directly.
+
+| MCP Tool | What it answers |
+|----------|----------------|
+| `drydock_context` | **Everything** — runs all analyzers in one shot |
+| `drydock_codemap` | "What files, classes, and functions are in here?" |
+| `drydock_boundaries` | "Where can I safely extract components?" |
+| `drydock_dependencies` | "What does this project depend on?" |
+| `drydock_interfaces` | "What does each module expose?" |
+| `drydock_structure` | "How big and deep is this codebase?" |
+| `drydock_platforms` | "What tech stack / runtimes are used?" |
+
+All tools also work standalone from the CLI — see [Tools/README.md](Tools/README.md).
+
+---
+
+## Or Use It From the CLI
+
+```bash
+# One-shot: understand an entire project
+python Tools/analyzers/context_compiler.py /path/to/project --output context.json
+
+# Just the boundary analysis (the killer feature)
+python Tools/analyzers/boundary_detector.py /path/to/project --output boundaries.json
+
+# Human-readable markdown
+python Tools/analyzers/codemap.py /path/to/project --markdown
+```
+
+### Example: Boundary Detection (JSON)
+
+Run `boundary_detector.py` on a project and instantly know if components can be safely extracted:
+
+```json
+{
+  "summary": {
+    "total_source_files": 8,
+    "total_import_edges": 5,
+    "clusters_found": 1,
+    "bridge_files": 0,
+    "orphan_files": 8
+  },
+  "extraction_suggestions": [
+    {
+      "cluster_id": 0,
+      "name": "core",
+      "files": 6,
+      "extraction_risk": "low",
+      "reason": "No external dependencies - clean extraction"
+    }
+  ]
+}
+```
+
+### Example: Code Map (Markdown)
+
+Run `codemap.py --markdown` to get a human-readable index of everything in a codebase:
+
+```
+# Code Map: my-project
+
+## Summary
+Files: 8 | Languages: python (3,983 lines)
+
+## Source Files
+- boundary_detector.py (549 lines)
+    fn extract_python_imports, extract_js_imports, build_import_graph,
+    detect_clusters, find_bridge_files, detect_boundaries
+- codemap.py (758 lines)
+    fn classify_role, parse_python, parse_js_ts, parse_rust, parse_go,
+    scan_file, find_entry_points, generate_codemap
+- interface_extractor.py (646 lines)
+    fn extract_python_interface, extract_js_ts_interface,
+    extract_rust_interface, extract_go_interface
+```
+
+### Language Support
+
+| Language | Code Map | Interfaces | Boundaries | Dependencies |
+|----------|----------|------------|------------|-------------|
+| Python | Full AST | Full AST | imports | AST + stdlib |
+| JS/TS | Regex | Regex | imports | package.json |
+| Rust | Regex | Regex | use/mod | Cargo.toml |
+| Go | Regex | Regex | imports | go.mod |
+| C# | Regex | Partial | — | — |
+| Java | Regex | Partial | — | — |
+
+---
 
 ## Philosophy
 
 Like a naval drydock where ships are brought in for major overhauls, this workspace is designed for:
 
-- **Decompartmentalization** - Breaking down large projects into understandable components
-- **Analysis** - Mapping architectures, dependencies, and interfaces
-- **Extraction** - Pulling out reusable pieces with clean boundaries
-- **Synthesis** - Building new projects from extracted and original components
-- **Shipping** - Releasing assembled projects back to the Ocean (production)
+- **Decompartmentalization** — Breaking down large projects into understandable components
+- **Analysis** — Mapping architectures, dependencies, and interfaces
+- **Extraction** — Pulling out reusable pieces with clean boundaries
+- **Synthesis** — Building new projects from extracted and original components
+- **Shipping** — Releasing assembled projects back to the Ocean (production)
 
-## The Complete Lifecycle
+## The Drydock Lifecycle
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                         THE DRYDOCK LIFECYCLE                               │
 │                                                                             │
 │    OCEAN                    DRYDOCK                            OCEAN        │
 │  (upstream)               (your yard)                       (downstream)    │
 │                                                                             │
 │  ┌─────────┐     ┌───────────────────────────────────┐     ┌─────────┐     │
-│  │Microsoft│     │                                   │     │  Your   │     │
-│  │ GitHub  │ ──▶ │  INTAKE → WORK → RELEASE → SHIP  │ ──▶ │  Prod   │     │
+│  │ GitHub  │     │                                   │     │  Your   │     │
+│  │ GitLab  │ ──▶ │  INTAKE → WORK → RELEASE → SHIP  │ ──▶ │  Prod   │     │
 │  │ etc.    │     │                                   │     │ Deploy  │     │
 │  └─────────┘     └───────────────────────────────────┘     └─────────┘     │
 │                                                                             │
@@ -56,127 +186,78 @@ Drydock/
 └── Ocean/              # Deployed fleet registry
 ```
 
-## Quick Start
+## Full Workflow (Intake → Ship)
 
-### 1. Intake - Bring in a ship for overhaul
 ```bash
-# Using git_intake (recommended - auto-creates analysis folder)
+# 1. Intake — bring a project in for analysis
 python Tools/intake/git_intake.py https://github.com/microsoft/oryx --shallow --analyze
 
-# Or manual clone
-cd Ship_Yard/_intake
-git clone --depth 1 https://github.com/microsoft/oryx
-```
+# 2. Analyze — understand the architecture
+python Tools/analyzers/context_compiler.py Ship_Yard/_intake/oryx -o context.json
 
-### 2. Analyze - Inspect the ship
-```bash
-python Tools/analyzers/structure_analyzer.py Ship_Yard/_intake/oryx
-python Tools/analyzers/platform_detector.py Ship_Yard/_intake/oryx
-```
+# 3. Find clean extraction points
+python Tools/analyzers/boundary_detector.py Ship_Yard/_intake/oryx -o boundaries.json
 
-### 3. Extract - Salvage useful parts
-```bash
-# Document in Ship_Yard/_analysis/oryx/
-# Extract to Ship_Yard/_extraction/oryx/
-```
-
-### 4. Assemble - Build new ship
-```bash
+# 4. Scaffold a new project from extracted parts
 python Tools/scaffolders/project_scaffolder.py --name my-new-project
-# Copy components from _extraction/ into Projects/my-new-project/
-```
 
-### 5. Release - Prepare for launch
-```bash
+# 5. Build, release, ship
 python Tools/builders/oryx_builder.py release Projects/my-new-project --version v1.0.0
-# Review Release/my-new-project/
-```
-
-### 6. Ship - Launch to Ocean
-```bash
 python Tools/builders/oryx_builder.py ship Release/my-new-project --registry ghcr.io/myorg
-# Deployed! Check Ocean/my-new-project/current/
 ```
-
-### 7. Rollback - Return to safe harbor (if needed)
-```bash
-python Tools/builders/oryx_builder.py rollback Ocean/my-new-project --to v0.9.0
-```
-
-## Workflow Diagram
 
 ```
 Ship_Yard/_intake/           Ship_Yard/_analysis/         Ship_Yard/_extraction/
 ┌──────────────────┐        ┌──────────────────┐         ┌──────────────────┐
 │ oryx/            │   ──▶  │ oryx/            │   ──▶   │ oryx/            │
 │ semantic-kernel/ │        │   overview.md    │         │   detector/      │
-│ dynabots/        │        │   architecture.md│         │   interfaces/    │
+│ my-project/      │        │   architecture.md│         │   interfaces/    │
 └──────────────────┘        │   components/    │         └──────────────────┘
      (read-only)            └──────────────────┘              (parts)
                                                                   │
                                                                   ▼
 Projects/                   Release/                      Ocean/
 ┌──────────────────┐        ┌──────────────────┐         ┌──────────────────┐
-│ dynakernel/      │   ──▶  │ dynakernel/      │   ──▶   │ dynakernel/      │
+│ my-project/      │   ──▶  │ my-project/      │   ──▶   │ my-project/      │
 │   src/           │        │   dist/          │         │   current/       │
 │   tests/         │        │   Dockerfile     │         │   history/       │
 │   docs/          │        │   manifest.toml  │         │     v1.0.0/      │
-└──────────────────┘        └──────────────────┘         │     v0.9.0/      │
-   (assembled)                 (staged)                  └──────────────────┘
-                                                            (deployed)
+└──────────────────┘        └──────────────────┘         └──────────────────┘
+   (assembled)                 (staged)                     (deployed)
 ```
 
-## Conventions
+## All Tools
 
-- **No fat files** - Keep files focused, <300 lines preferred
-- **No overlapping names** - Each file/folder has a unique, clear purpose
-- **Clear delineation** - Operations are separated into distinct phases
-- **Immutable sources** - Never modify files in `_intake/`
-- **History preserved** - Ocean keeps deployment history for rollback
+| Tool | Purpose |
+|------|---------|
+| **MCP Server** | |
+| `mcp_server.py` | Use all analyzers from Claude Code, Cursor, VS Code |
+| **Analyzers** | |
+| `context_compiler.py` | One-shot full project understanding (runs all below) |
+| `codemap.py` | Map files, classes, functions, entry points |
+| `boundary_detector.py` | Find component clusters and extraction risks |
+| `interface_extractor.py` | Extract public API surfaces |
+| `dependency_analyzer.py` | Map imports and dependencies |
+| `structure_analyzer.py` | Map project file structure |
+| `platform_detector.py` | Detect runtimes (Node, Python, Rust, Go, .NET) |
+| `git_analyzer.py` | Analyze git history for extraction insights |
+| **Intake / Build / Ship** | |
+| `git_intake.py` | Bring projects into Drydock (clone + auto-analyze) |
+| `project_scaffolder.py` | Create new project structure |
+| `oryx_builder.py` | Build, release, ship, rollback (Docker) |
+| `containerd_builder.py` | Build, release, ship, rollback (Docker-free) |
 
-## Current Projects
+## Design Principles
 
-| Project | Status | Description |
-|---------|--------|-------------|
-| DynaKernel | Planning | SK + DynaBots fusion |
-
-## Tools Quick Reference
-
-| Tool | Category | Purpose |
-|------|----------|---------|
-| `git_intake.py` | Intake | Bring projects into Drydock (clone/link + auto-analyze) |
-| `structure_analyzer.py` | Analyzer | Map project file structure |
-| `dependency_analyzer.py` | Analyzer | Map imports and dependencies |
-| `platform_detector.py` | Analyzer | Detect project platforms (Oryx-style) |
-| `git_analyzer.py` | Analyzer | Analyze git history for extraction insights |
-| `project_scaffolder.py` | Scaffolder | Create new project structure |
-| `oryx_builder.py` | Builder | Build, release, ship, rollback (Docker) |
-| `containerd_builder.py` | Builder | Build, release, ship, rollback (Docker-free) |
-
-## Shipping Commands
-
-```bash
-# Check system readiness
-python Tools/builders/oryx_builder.py check
-
-# Build only (no staging)
-python Tools/builders/oryx_builder.py build Projects/my-app
-
-# Release (build + stage)
-python Tools/builders/oryx_builder.py release Projects/my-app --version v1.0.0
-
-# Ship to production
-python Tools/builders/oryx_builder.py ship Release/my-app --registry ghcr.io/org
-
-# View fleet status
-python Tools/builders/oryx_builder.py status
-
-# Rollback
-python Tools/builders/oryx_builder.py rollback Ocean/my-app --to v0.9.0
-```
+- **JSON-first** — All tools default to JSON for AI consumption, `--markdown` for humans
+- **Pure stdlib** — Zero external dependencies (except `mcp` for the MCP server)
+- **Non-destructive** — Analyzers never modify source projects
+- **Composable** — Each tool does one thing; `context_compiler` orchestrates all
 
 ---
 
 *"Ships in harbor are safe, but that's not what ships are built for."*
 
-*Created: 2025-01-29*
+## License
+
+Apache 2.0 — See [LICENSE](LICENSE) for details.

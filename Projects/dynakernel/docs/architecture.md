@@ -1,43 +1,25 @@
-# Architecture: dynakernel
+# Architecture: DynaKernel
 
-## Overview
+**Status:** Design phase - see [vision.md](vision.md) for the target architecture.
+
+## Target Layers
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                     DYNAKERNEL                          │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  {Architecture diagram}                                   │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                         DynaKernel                              │
+├─────────────────────────────────────────────────────────────────┤
+│  CORE         Kernel, Plugins, Functions, Filters, Templates    │
+│  PROVIDERS    OpenAI, Anthropic, Google, Ollama, Selector       │
+│  ORCHESTRATION DAG, Nodes, Waves, Executor, Router, Decomposer │
+│  STATE        Workflow, Context, Results, History, Checkpoints  │
+│  ADAPTERS     Teams, Slack, API, CLI, Database, Logging         │
+└─────────────────────────────────────────────────────────────────┘
 ```
-
-## Layers
-
-### Layer 1: {Name}
-
-{Description}
-
-### Layer 2: {Name}
-
-{Description}
 
 ## Components
 
-| Component | Purpose | Location |
-|-----------|---------|----------|
-| {name} | {purpose} | `src/dynakernel/{path}` |
-
-## Data Flow
-
-```
-Input → {Step 1} → {Step 2} → {Step 3} → Output
-```
+Components will be extracted from source projects in `Ship_Yard/` and assembled here. See the [component mapping](../../Ship_Yard/_analysis/component-mapping.md) for extraction plans.
 
 ## Key Decisions
 
 See `decisions/` for Architecture Decision Records (ADRs).
-
----
-
-*Last Updated: 2026-01-29*

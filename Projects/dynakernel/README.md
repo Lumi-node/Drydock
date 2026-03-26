@@ -1,8 +1,16 @@
-# dynakernel
+# DynaKernel
+
+A next-generation AI orchestration framework combining Semantic Kernel's plugin architecture with DAG-based parallel execution.
+
+**Status:** Early development (scaffolded via Drydock)
 
 ## Overview
 
-{Project description}
+DynaKernel aims to merge the best of two worlds:
+- **Semantic Kernel** - Plugin architecture, provider abstraction, filter middleware
+- **DynaBots** - DAG-based execution, wave parallelism, dynamic workflows
+
+See [docs/vision.md](docs/vision.md) for the full design rationale.
 
 ## Installation
 
@@ -10,22 +18,13 @@
 pip install -e .
 ```
 
-## Usage
-
-```python
-from dynakernel import ...
-```
-
 ## Development
 
 ```bash
-# Install dev dependencies
 pip install -e ".[dev]"
-
-# Run tests
 pytest
 ```
 
 ## License
 
-{License}
+Apache 2.0 - See [LICENSE](../../LICENSE)
