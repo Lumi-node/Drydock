@@ -1,0 +1,101 @@
+site_name: Drydock
+site_description: Agentic toolchest for deconstructing, analyzing, and reconstructing software architectures.
+site_url: https://lumi-node.github.io/Drydock/
+repo_url: https://github.com/lumi-node/Drydock
+repo_name: lumi-node/Drydock
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  font:
+    text: Inter
+    code: JetBrains Mono
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - content.code.copy
+    - content.code.annotate
+    - search.suggest
+    - search.highlight
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Installation: getting-started/installation.md
+    - Quick Start (MCP): getting-started/mcp-setup.md
+    - Quick Start (CLI): getting-started/cli-usage.md
+    - Concepts: getting-started/concepts.md
+  - Tools:
+    - Overview: tools/index.md
+    - MCP Server: tools/mcp-server.md
+    - Context Compiler: tools/context-compiler.md
+    - Code Map: tools/codemap.md
+    - Boundary Detector: tools/boundary-detector.md
+    - Interface Extractor: tools/interface-extractor.md
+    - Dependency Analyzer: tools/dependency-analyzer.md
+    - Structure Analyzer: tools/structure-analyzer.md
+    - Platform Detector: tools/platform-detector.md
+    - Git Analyzer: tools/git-analyzer.md
+  - API Reference:
+    - Analyzers: reference/analyzers.md
+    - Builders: reference/builders.md
+    - Intake: reference/intake.md
+
+plugins:
+  - search
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [Tools]
+          options:
+            show_source: true
+            show_root_heading: true
+            show_category_heading: true
+            members_order: source
+            docstring_style: google
+            show_signature_annotations: true
+            separate_signature: true
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/lumi-node/Drydock
