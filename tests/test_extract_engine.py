@@ -9,7 +9,10 @@ import hashlib
 import json
 import shutil
 import tempfile
-import tomllib
+try:  # tomllib is stdlib from 3.11; tomli is the 3.10 backport (dev extra)
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - only on Python 3.10
+    import tomli as tomllib
 from pathlib import Path
 from typing import Callable
 

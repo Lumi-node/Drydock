@@ -27,7 +27,12 @@ dependencies = []
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.2"]
-dev = ["pytest>=8", "pytest-cov>=5"]
+# `tomli` only for 3.10, where `tomllib` is not yet in the stdlib. The
+# package itself never needs it -- the analyzers degrade gracefully without a
+# TOML reader -- but the tests assert that generated pyproject/Cargo files
+# actually parse, and that assertion is worth running on every supported
+# version rather than skipping on the oldest one.
+dev = ["pytest>=8", "pytest-cov>=5", "tomli>=2; python_version < '3.11'"]
 docs = [
   "mkdocs-material==9.5.49",
   "mkdocstrings[python]==0.27.0",
