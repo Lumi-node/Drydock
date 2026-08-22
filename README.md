@@ -56,11 +56,17 @@ Then just ask your AI assistant: *"Analyze the boundaries of this project"* — 
 | `drydock_boundaries` | "Where can I safely extract components?" |
 | `drydock_extract` | "Extract this component as a standalone package" (plan-only by default) |
 | `drydock_architecture` | "What are the design principles and architectural properties?" |
+| `drydock_security` | "Which modules handle secrets? Can ingress reach execution? What's the blast radius?" |
 | `drydock_dependencies` | "What does this project depend on?" |
 | `drydock_interfaces` | "What does each module expose?" |
 | `drydock_structure` | "How big and deep is this codebase?" |
 | `drydock_platforms` | "What tech stack / runtimes are used?" |
 | `drydock_git` | "What files are hot? What's been extracted before?" |
+| `drydock_catalog_ingest` | Ingest a repository into your component library |
+| `drydock_catalog_list` | List repositories in your catalog |
+| `drydock_catalog_components` | List extracted and detected components |
+| `drydock_catalog_facts` | Get architectural facts from ingested repos |
+| `drydock_catalog_search` | Full-text search across your catalog |
 
 All tools also work standalone from the CLI — see [Tools/README.md](Tools/README.md).
 
@@ -86,6 +92,11 @@ python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
 
 # Human-readable markdown
 python3 -m drydock.cli codemap /path/to/project --markdown
+
+# Build a persistent library of ingested projects
+python3 -m drydock.cli catalog ingest /path/to/project --store
+python3 -m drydock.cli catalog search "Parser"
+python3 -m drydock.cli catalog diagram repo_id --kind layers --markdown
 
 # See all tools
 python3 -m drydock.cli list
@@ -236,15 +247,21 @@ Drydock/
 # 1. Analyze — understand the architecture
 python3 -m drydock.cli context /path/to/project -o context.json
 
-# 2. Find clean extraction points
+# 2. Find clean extraction points (plugin seams: contracts + implementers)
+python3 -m drydock.cli extract /path/to/project --list-seams --markdown
+
+# 3. Find cluster-based boundaries (tight module groups)
 python3 -m drydock.cli boundaries /path/to/project -o boundaries.json
 
-# 3. Inspect interfaces and dependencies
+# 4. Inspect interfaces and dependencies
 python3 -m drydock.cli interfaces /path/to/project --markdown
 python3 -m drydock.cli dependencies /path/to/project
 
-# 4. Git history — which files are stable?
+# 5. Git history — which files are stable?
 python3 -m drydock.cli git /path/to/project --days 90
+
+# 6. Extract a seam or cluster as a standalone package
+python3 -m drydock.cli extract /path/to/project --seam path/to/contract.py -o /output
 ```
 
 ```

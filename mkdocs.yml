@@ -45,15 +45,20 @@ nav:
     - Quick Start (MCP): getting-started/mcp-setup.md
     - Quick Start (CLI): getting-started/cli-usage.md
     - Concepts: getting-started/concepts.md
+  - Concepts:
+    - Plugin Seams: concepts/seams.md
+    - Diagrams: concepts/diagrams.md
   - Tools:
     - Overview: tools/index.md
     - MCP Server: tools/mcp-server.md
+    - Catalog: tools/catalog.md
     - Context Compiler: tools/context-compiler.md
     - Code Map: tools/codemap.md
     - Boundary Detector: tools/boundary-detector.md
     - Extract: tools/extract.md
     - Interface Extractor: tools/interface-extractor.md
     - Architecture Analyzer: tools/architecture.md
+    - Security Analyzer: tools/security.md
     - Dependency Analyzer: tools/dependency-analyzer.md
     - Structure Analyzer: tools/structure-analyzer.md
     - Platform Detector: tools/platform-detector.md

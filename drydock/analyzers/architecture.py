@@ -61,13 +61,14 @@ of several projects, or to check whether a change has degraded the structure.
                     "(holds,violated,partial,not_applicable); default reports all"),
         Option("include_metrics", bool, True,
                help="Include the per-module metrics table (Ca, Ce, I, A, D)"),
-        Option("top", int, 15,
+        Option("top", int, 15, minimum=1,
                help="How many modules to list in ranked evidence tables"),
     )
 
     def run(self, ctx: AnalysisContext, **opts: Any) -> dict[str, Any]:
         include_metrics = bool(opts.get("include_metrics", True))
-        top = int(opts.get("top") or 15)
+        # `or 15` made --top 0 mean 15, because 0 is falsy.
+        top = int(opts.get("top", 15) if opts.get("top") is not None else 15)
         only = {v.strip() for v in str(opts.get("only") or "").split(",") if v.strip()}
 
         ctx.reporter.step("building dependency graph")

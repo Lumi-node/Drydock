@@ -327,16 +327,16 @@ class TestLegacyShims:
     def test_legacy_shims_exist(self) -> None:
         """Legacy analyzer shims exist in Tools/analyzers/."""
         tools_dir = Path(__file__).parent.parent / "Tools" / "analyzers"
-        if tools_dir.exists():
-            shims = list(tools_dir.glob("*.py"))
-            assert len(shims) > 0
+        assert tools_dir.exists(), "Tools/analyzers directory must exist"
+        shims = list(tools_dir.glob("*.py"))
+        assert len(shims) > 0
 
     def test_legacy_shims_importable(self) -> None:
         """Legacy shims can be imported without error."""
         tools_dir = Path(__file__).parent.parent / "Tools" / "analyzers"
-        if tools_dir.exists():
-            # Just verify the directory structure is there
-            assert tools_dir.is_dir()
+        assert tools_dir.exists(), "Tools/analyzers directory must exist"
+        # Just verify the directory structure is there
+        assert tools_dir.is_dir()
 
 
 class TestMcpServerBuiltIn:

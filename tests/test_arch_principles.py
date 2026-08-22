@@ -67,10 +67,10 @@ def test_layering_always_has_evidence() -> None:
     principle = Layering()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert isinstance(finding.evidence, dict)
-        assert len(finding.evidence) > 0
-        assert "levels" in finding.evidence
+    assert finding is not None, "fixture with layered dependencies must produce a finding"
+    assert isinstance(finding.evidence, dict)
+    assert len(finding.evidence) > 0
+    assert "levels" in finding.evidence
 
 
 def test_stable_dependencies_has_evidence() -> None:
@@ -84,10 +84,10 @@ def test_stable_dependencies_has_evidence() -> None:
     principle = StableDependencies()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert isinstance(finding.evidence, dict)
-        assert len(finding.evidence) > 0
-        assert "edges" in finding.evidence
+    assert finding is not None, "fixture with dependencies must produce a finding"
+    assert isinstance(finding.evidence, dict)
+    assert len(finding.evidence) > 0
+    assert "edges" in finding.evidence
 
 
 def test_stable_abstractions_has_evidence() -> None:
@@ -111,24 +111,26 @@ def test_stable_abstractions_has_evidence() -> None:
     principle = StableAbstractions()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert isinstance(finding.evidence, dict)
-        assert len(finding.evidence) > 0
+    assert finding is not None, "fixture with abstract class must produce a finding"
+    assert isinstance(finding.evidence, dict)
+    assert len(finding.evidence) > 0
 
 
 def test_dependency_inversion_has_evidence() -> None:
     """Every Finding from DependencyInversion has evidence."""
     ctx = ManualContext()
-    ctx.add_file("hub.py")
-    ctx.add_file("client1.py")
-    ctx.add_file("client2.py")
-    ctx.add_file("client3.py")
+    # Create package structure: hub package with multiple modules
+    ctx.add_file("hub/__init__.py")
+    ctx.add_file("hub/base.py")
 
-    # Make hub a hub by having many files depend on it
-    ctx.add_import("client1.py", "hub.py", scope="module")
-    ctx.add_import("client2.py", "hub.py", scope="module")
-    ctx.add_import("client3.py", "hub.py", scope="module")
+    # Create multiple client packages to ensure Afferent Coupling >= 3
+    for i in range(4):
+        ctx.add_file(f"client{i}/__init__.py")
+        ctx.add_file(f"client{i}/impl.py")
+        # Make them depend on hub package
+        ctx.add_import(f"client{i}/impl.py", "hub/base.py")
 
+    # Add abstract types to the hub to satisfy the contract check
     abstract = Class(
         name="Contract",
         kind="class",
@@ -136,16 +138,16 @@ def test_dependency_inversion_has_evidence() -> None:
         decorators=(),
         line=1,
     )
-    ctx.add_symbols("hub.py", [abstract])
+    ctx.add_symbols("hub/base.py", [abstract])
 
     graph = build_test_graph(ctx)
     principle = DependencyInversion()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert isinstance(finding.evidence, dict)
-        assert len(finding.evidence) > 0
-        assert "hubs" in finding.evidence
+    assert finding is not None, "fixture with hub package and client dependencies must produce a finding"
+    assert isinstance(finding.evidence, dict)
+    assert len(finding.evidence) > 0
+    assert "hubs" in finding.evidence
 
 
 def test_no_god_modules_has_evidence() -> None:
@@ -159,10 +161,10 @@ def test_no_god_modules_has_evidence() -> None:
     principle = NoGodModules()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert isinstance(finding.evidence, dict)
-        assert len(finding.evidence) > 0
-        assert "modules" in finding.evidence
+    assert finding is not None, "fixture with 10 modules must produce a finding"
+    assert isinstance(finding.evidence, dict)
+    assert len(finding.evidence) > 0
+    assert "modules" in finding.evidence
 
 
 def test_tests_use_public_surface_has_evidence() -> None:
@@ -176,10 +178,10 @@ def test_tests_use_public_surface_has_evidence() -> None:
     principle = TestsUsePublicSurface()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert isinstance(finding.evidence, dict)
-        assert len(finding.evidence) > 0
-        assert "test_modules" in finding.evidence
+    assert finding is not None, "fixture with test and source modules must produce a finding"
+    assert isinstance(finding.evidence, dict)
+    assert len(finding.evidence) > 0
+    assert "test_modules" in finding.evidence
 
 
 # -- Derived="deterministic" tests (behavior #10) --
@@ -211,12 +213,16 @@ def test_all_builtin_findings_are_deterministic() -> None:
         DependencyInversion(), NoGodModules(), TestsUsePublicSurface(),
     ]
 
+    findings_collected = []
     for principle in builtins:
         finding = principle.evaluate(graph)
         if finding is not None:
+            findings_collected.append((principle, finding))
             assert finding.derived == "deterministic", (
                 f"{principle.id} returned derived={finding.derived}, expected 'deterministic'"
             )
+
+    assert findings_collected, "fixture must produce at least one finding from the builtin principles"
 
 
 # -- Determinism tests (behavior #11) --
@@ -284,16 +290,21 @@ def test_principle_returns_none_for_small_graph() -> None:
 def test_principle_returns_not_applicable_verdict() -> None:
     """When a principle returns not_applicable, it's still in findings but marked as such."""
     ctx = ManualContext()
+    # Need at least 3 modules for Layering to return a finding
     ctx.add_file("a.py")
+    ctx.add_file("b.py")
+    ctx.add_file("c.py")
+    # But no dependencies to keep it simple and at depth level 0
+    # (which should make it not_applicable)
 
     graph = build_test_graph(ctx)
 
-    # Layering returns not_applicable for graphs with < 3 modules and < 2 layers
+    # Layering returns not_applicable for graphs with scattered modules or minimal structure
     principle = Layering()
     finding = principle.evaluate(graph)
 
-    if finding is not None:
-        assert finding.verdict == "not_applicable"
+    assert finding is not None, "fixture with 3 modules must produce a finding for layering principle"
+    assert finding.verdict == "not_applicable"
 
 
 # -- Violation lists are populated --
@@ -319,30 +330,48 @@ def test_acyclic_dependencies_violations_populated_on_cycle() -> None:
 
 
 def test_stable_dependencies_violations_populated() -> None:
-    """When instability principle is violated, violations list shows offenders."""
+    """A breached Stable Dependencies principle must name its offenders.
+
+    The original fixture pointed every edge from unstable to stable, which is
+    the principle HOLDING -- so the test could only ever have asserted that
+    nothing was wrong. A breach requires an edge from a MORE stable module to a
+    LESS stable one.
+    """
     ctx = ManualContext()
 
-    # Create an unstable module that depends on a stable one
-    # This violates the stable dependencies principle
-    ctx.add_file("stable.py")
-    ctx.add_file("unstable.py")
+    # core is heavily depended upon and depends on little -> low instability
+    ctx.add_file("core.py")
+    for name in ("a.py", "b.py", "c.py", "d.py"):
+        ctx.add_file(name)
+        ctx.add_import(name, "core.py", scope="module")
 
-    # Make unstable depend on stable (bad direction if unstable depends on much)
-    ctx.add_import("unstable.py", "stable.py", scope="module")
+    # volatile depends on much and is depended on by one -> high instability
+    ctx.add_file("volatile.py")
+    for name in ("x.py", "y.py", "z.py"):
+        ctx.add_file(name)
+        ctx.add_import("volatile.py", name, scope="module")
 
-    # Make unstable a hub (many depend on it)
-    for i in range(5):
-        ctx.add_import(f"dep{i}.py", "unstable.py", scope="module")
-        ctx.add_file(f"dep{i}.py")
+    # the offending edge: stable core depends on volatile
+    ctx.add_import("core.py", "volatile.py", scope="module")
 
     graph = build_test_graph(ctx)
     principle = StableDependencies()
     finding = principle.evaluate(graph)
 
-    if finding is not None and finding.verdict in ("partial", "violated"):
-        # If there are violations, the violations list should be populated
-        if finding.verdict != "holds":
-            assert len(finding.violations) >= 0  # May be 0 if edge count is low
+    assert finding is not None, "fixture must produce a finding"
+
+    # The test is named for `violations` being populated, so that is what it
+    # has to check. Asserting only "a finding exists with evidence" would pass
+    # against an implementation that never populates violations at all.
+    assert finding.verdict in ("violated", "partial"), (
+        f"fixture is built to breach the principle; got {finding.verdict}"
+    )
+    assert finding.violations, "a breached principle must name its offenders"
+    offender = finding.violations[0]
+    assert {"from", "to"} <= set(offender), offender
+    assert offender["from_instability"] < offender["to_instability"], (
+        "a reported offender must actually depend toward less stability"
+    )
 
 
 # -- Verdict consistency tests --
@@ -364,27 +393,33 @@ def test_verdict_is_valid() -> None:
 
     valid_verdicts = {"holds", "violated", "partial", "not_applicable"}
 
+    findings_collected = []
     for principle in principles_inst:
         finding = principle.evaluate(graph)
         if finding is not None:
+            findings_collected.append(finding)
             assert finding.verdict in valid_verdicts
+
+    assert findings_collected, "fixture must produce at least one finding from the principles"
 
 
 def test_held_principle_has_holds_verdict() -> None:
     """When a principle holds, verdict is 'holds'."""
     ctx = ManualContext()
     ctx.add_file("a.py")
-    # No dependencies, so acyclic trivially holds
+    ctx.add_file("b.py")
+    # Create simple dependency so we get a finding
+    ctx.add_import("b.py", "a.py", scope="module")
 
     graph = build_test_graph(ctx)
     principle = AcyclicDependencies()
     finding = principle.evaluate(graph)
 
-    # With one file and no edges, principle returns None (no signal)
-    # But let's verify the verdict when it does return something
-    if finding is not None and "edges" in finding.evidence:
-        if finding.evidence.get("load_time_edges", 0) == 0:
-            assert finding.verdict == "holds"
+    # Fixture must produce a finding with edges
+    assert finding is not None, "fixture with dependencies must produce a finding"
+    assert "load_time_edges" in finding.evidence, "finding must have load_time_edges in evidence"
+    assert finding.evidence.get("load_time_edges", 0) > 0, "fixture must have edges"
+    assert finding.verdict == "holds"
 
 
 # -- Summary fields are non-empty --
@@ -404,10 +439,14 @@ def test_finding_summary_is_non_empty() -> None:
         DependencyInversion(), NoGodModules(), TestsUsePublicSurface(),
     ]
 
+    findings_collected = []
     for principle in principles_inst:
         finding = principle.evaluate(graph)
         if finding is not None:
+            findings_collected.append((principle, finding))
             assert len(finding.summary) > 0, f"{principle.id} has empty summary"
+
+    assert findings_collected, "fixture must produce at least one finding from the principles"
 
 
 @pytest.mark.slow

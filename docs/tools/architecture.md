@@ -38,7 +38,7 @@ This is what makes it useful for learning from unfamiliar codebases. An architec
 
 The reader can verify: Are those really the hubs? Do they define contracts? The data is there.
 
-## The 7 Principles
+## The 8 Principles
 
 Every principle answers one architectural question. All are deterministic; none consult a model.
 
@@ -51,6 +51,7 @@ Every principle answers one architectural question. All are deterministic; none 
 | **Dependency Inversion** | Do the most-depended-upon modules define contracts? | List of hub packages with their abstract/concrete type counts |
 | **No God Modules** | Is any single module a bottleneck in both directions? | Threshold, modules exceeding it, widest fan-in/fan-out |
 | **Tests Target Public Surface** | Do tests exercise public entry points, or reach into internals? | Test module count, private import count, violations |
+| **Plugin Seams** | Are there contracts with implementations that could be lifted out whole? | List of seams ranked by cohesion, implementer counts, escaping dependencies |
 
 ## Key Metrics
 
@@ -69,6 +70,49 @@ These are standard package-design metrics, adapted to the module level:
 The **main sequence** is the diagonal from (A=0, I=1) to (A=1, I=0):
 - **Zone of pain**: stable (low I) but concrete (low A) — hard to change, many depend on it
 - **Zone of uselessness**: abstract (high A) but unused (high I) — defines contracts but nothing uses them
+
+## Plugin Seams: Extractable Architectures
+
+A **seam** is a contract plus the modules that implement it. It answers: "What can be lifted out whole?"
+
+### How Seams Are Found
+
+1. A module is a **contract** if it declares abstract types (Protocol, interface, trait, ABC)
+2. A module **implements** the contract if it declares a type deriving from it
+3. A module **consumes** the contract if it merely depends on it
+4. The **unit** = contract + implementers; **escapes** = dependencies outside the unit
+5. **Cohesion** = |unit| / (|unit| + |escapes|) predicts extraction safety
+
+### Verdicts
+
+- **clean** (cohesion ≥ 0.9) — Extract with confidence
+- **extractable** (≥ 0.6) — Safe to extract; assess cost of escaping dependencies
+- **entangled** (< 0.6) — Declared plug point, but implementations are entangled
+- **declared-unused** — Zero implementers; not actually a plug point
+
+### Why Seams Matter
+
+The same structural property makes something both extractable and pluggable:
+- **Extracting:** Take the contract + implementers, leave consumers behind
+- **Recomposing:** Consumers stay outside, depending on the contract — the plug point
+
+Evidence from real projects:
+
+- Drydock's `langs/base.py` scores 0.88 with 1 escape. This component was successfully extracted into a standalone package; that one escape was exactly what came along.
+- Drydock's `extract/rewriters/base.py` scores 1.0 with zero escapes — a perfect extraction candidate.
+- A real Go project has `plugin/plugin.go` with 27 dependents but 45 escaping dependencies. The verdict is **entangled** — a plug point exists on paper, but the implementations are not decoupled.
+
+### Finding Seams
+
+```bash
+# List all seams, ranked by cohesion
+python3 -m drydock.cli extract <project> --list-seams
+
+# Show ready-to-run extraction commands
+python3 -m drydock.cli extract <project> --list-seams --markdown
+```
+
+See [Plugin Seams](../concepts/seams.md) for deep conceptual details and [Extract](extract.md) for how to materialize them.
 
 ## Deferred Imports, Not Cycles
 

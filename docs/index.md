@@ -40,6 +40,15 @@ hide:
 
     [:octicons-arrow-right-24: Extract](tools/extract.md)
 
+-   :material-library:{ .lg .middle } **Persistent Catalog**
+
+    ---
+
+    Ingest and accumulate repositories. Search across your library of
+    projects and components. Generate architectural diagrams.
+
+    [:octicons-arrow-right-24: Catalog](tools/catalog.md)
+
 -   :material-code-json:{ .lg .middle } **JSON-First Output**
 
     ---

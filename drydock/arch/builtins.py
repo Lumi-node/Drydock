@@ -11,9 +11,11 @@ from collections import defaultdict
 
 from .graph import DependencyGraph
 from .principle import Finding, Principle, principles
+from .seams import find_seams
 
 __all__ = [
     "AcyclicDependencies",
+    "PluginSeams",
     "Layering",
     "StableDependencies",
     "StableAbstractions",
@@ -292,8 +294,58 @@ class TestsUsePublicSurface:
         )
 
 
+class PluginSeams:
+    id = "plugin-seams"
+    name = "Plugin Seams"
+    question = "Are there contracts with implementations that could be lifted out whole?"
+
+    def evaluate(self, graph: DependencyGraph) -> Finding | None:
+        ctx = getattr(graph, "_ctx", None)
+        if ctx is None:
+            return None
+        seams = find_seams(ctx, graph)
+        if not seams:
+            # No declared contract with implementers. That is a real finding
+            # about the codebase, not a failure to measure -- but it is only
+            # meaningful if there was something to measure at all.
+            if not graph.edges:
+                return None
+            return Finding(
+                id=self.id, name=self.name, verdict="not_applicable",
+                summary=(
+                    "No contract with two or more implementations. Components "
+                    "here have no declared plug point to be lifted out along."
+                ),
+                evidence={"seams": 0, "modules": len(graph.modules)},
+            )
+
+        clean = [s for s in seams if s.verdict in ("clean", "extractable")]
+        entangled = [s for s in seams if s.verdict == "entangled"]
+        return Finding(
+            id=self.id, name=self.name,
+            verdict="holds" if clean else "partial",
+            summary=(
+                f"{len(seams)} contract(s) with implementations; "
+                f"{len(clean)} could be extracted largely intact, "
+                f"{len(entangled)} are declared but entangled with the rest of "
+                "the codebase."
+            ),
+            evidence={
+                "seams": [s.as_dict() for s in seams[:10]],
+                "cleanest": seams[0].contract,
+                "cleanest_cohesion": round(seams[0].cohesion, 3),
+            },
+            violations=tuple(
+                {"contract": s.contract, "implementers": len(s.implementers),
+                 "escapes": len(s.escapes), "cohesion": round(s.cohesion, 3),
+                 "note": "a plug point exists, but its implementations are not decoupled"}
+                for s in entangled[:5]
+            ),
+        )
+
+
 for _p in (
     AcyclicDependencies(), Layering(), StableDependencies(), StableAbstractions(),
-    DependencyInversion(), NoGodModules(), TestsUsePublicSurface(),
+    DependencyInversion(), NoGodModules(), TestsUsePublicSurface(), PluginSeams(),
 ):
     principles.register(_p)

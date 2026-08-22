@@ -23,6 +23,7 @@ Extract requires exactly one selection method:
 - `--cluster N` — Extract a cluster by id (from `drydock boundaries`)
 - `--dir PATH` — Extract everything under a directory path
 - `--files FILE,...` — Extract an explicit comma-separated file list
+- `--seam CONTRACT` — Extract a plugin seam: the contract module plus all modules implementing it
 
 ### Example: By Directory
 
@@ -51,6 +52,42 @@ python3 -m drydock.cli extract . --cluster 0
 ```bash
 python3 -m drydock.cli extract . --files src/core.py,src/api.py,src/models.py
 ```
+
+### Example: By Plugin Seam
+
+First, find available seams:
+
+```bash
+python3 -m drydock.cli extract . --list-seams --markdown
+```
+
+Shows contract-shaped cut points, best first, with extraction commands:
+
+```markdown
+## `extract/rewriters/base.py` — clean (cohesion 1.0)
+
+4 implementers, 0 escaping dependencies
+
+drydock extract . --seam extract/rewriters/base.py -o OUT
+
+## `langs/base.py` — extractable (cohesion 0.875)
+
+6 implementers, 1 escaping dependencies
+
+drydock extract . --seam langs/base.py -o OUT
+```
+
+Then extract the seam:
+
+```bash
+# Plan only
+python3 -m drydock.cli extract . --seam extract/rewriters/base.py
+
+# Execute
+python3 -m drydock.cli extract . --seam extract/rewriters/base.py -o /output
+```
+
+A **seam** is a contract (interface, protocol, trait) plus the modules that implement it. Extraction includes the contract and all implementers; consumers stay behind and keep depending on the contract from outside — which is what the plug point is for. See [Plugin Seams](../concepts/seams.md) for how cohesion predicts extraction safety.
 
 ## The Closure
 
@@ -300,6 +337,8 @@ A model gets a reviewable plan, never a surprise write.
 | `--cluster` | int | -1 (disabled) | Extract by boundary cluster ID |
 | `--dir` | str | "" | Extract directory path |
 | `--files` | str | "" | Comma-separated file list |
+| `--seam` | str | "" | Extract a plugin seam (contract module) |
+| `--list-seams` | bool | False | List all plugin seams (contract-shaped cut points) and exit |
 | `--component` | str | (inferred) | Component / root package name |
 | `--no-closure` | bool | False | Strict mode: fail on external deps |
 | `--force` | bool | False | Overwrite non-empty destination |

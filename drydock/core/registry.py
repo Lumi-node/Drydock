@@ -50,6 +50,16 @@ class Option:
     choices: tuple[str, ...] | None = None
     short: str | None = None
 
+    minimum: int | None = None
+    """Smallest accepted value for a numeric option.
+
+    Declared here so it is enforced once, at the CLI boundary, for every
+    analyzer. Without it `--max-files -5` analysed zero files and reported
+    `truncated: true`, and `--top -1` listed all-but-one module -- neither
+    failed, both produced a confident wrong answer from a typo.
+    """
+    maximum: int | None = None
+
     @property
     def flag(self) -> str:
         return "--" + self.name.replace("_", "-")
