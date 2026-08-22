@@ -451,6 +451,8 @@ def test_layer_diagram_edges_reference_nodes():
     edges = _extract_edges(output)
 
     # All edge targets and sources must be in nodes (or be special nodes)
+    # A loop over an empty collection asserts nothing.
+    assert edges, "nothing to check: edges was empty"
     for src, tgt in edges:
         if src.startswith("layer") and src.endswith("_more"):
             continue  # Special node
@@ -480,6 +482,8 @@ def test_package_diagram_edges_reference_nodes():
     nodes = _extract_nodes(output)
     edges = _extract_edges(output)
 
+    # A loop over an empty collection asserts nothing.
+    assert edges, "nothing to check: edges was empty"
     for src, tgt in edges:
         if src == "note" or tgt == "note":
             continue  # Special node

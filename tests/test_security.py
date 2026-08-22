@@ -733,6 +733,8 @@ def test_security_analyzer_max_paths_option() -> None:
     findings = result.get("findings", [])
     path_findings = [f for f in findings if "path" in f.get("id", "")]
 
+    # A loop over an empty collection asserts nothing.
+    assert path_findings, "nothing to check: path_findings was empty"
     for finding in path_findings:
         paths = finding.get("paths", [])
         assert len(paths) <= 2

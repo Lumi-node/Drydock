@@ -459,5 +459,7 @@ def test_principle_registry_loads_all_builtins() -> None:
         "tests-use-public-surface"
     }
 
+    # A loop over an empty collection asserts nothing.
+    assert builtin_ids, "nothing to check: builtin_ids was empty"
     for principle_id in builtin_ids:
         assert principle_id in all_principles, f"Built-in principle {principle_id} not loaded"

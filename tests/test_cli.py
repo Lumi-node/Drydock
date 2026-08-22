@@ -30,6 +30,8 @@ class TestUniformCliVocabulary:
     def test_every_analyzer_accepts_markdown_flag(self) -> None:
         """All analyzers accept --markdown flag."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             parser = build_parser(analyzer)
             # Should not raise
@@ -39,6 +41,8 @@ class TestUniformCliVocabulary:
     def test_every_analyzer_accepts_compact_flag(self) -> None:
         """All analyzers accept --compact flag."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             parser = build_parser(analyzer)
             args = parser.parse_args(["/tmp", "--compact"])
@@ -47,6 +51,8 @@ class TestUniformCliVocabulary:
     def test_every_analyzer_accepts_quiet_flag(self) -> None:
         """All analyzers accept --quiet flag."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             parser = build_parser(analyzer)
             args = parser.parse_args(["/tmp", "--quiet"])
@@ -55,6 +61,8 @@ class TestUniformCliVocabulary:
     def test_every_analyzer_accepts_no_tests_flag(self) -> None:
         """All analyzers accept --no-tests flag."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             parser = build_parser(analyzer)
             args = parser.parse_args(["/tmp", "--no-tests"])
@@ -63,6 +71,8 @@ class TestUniformCliVocabulary:
     def test_every_analyzer_accepts_max_files_flag(self) -> None:
         """All analyzers accept --max-files N flag."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             parser = build_parser(analyzer)
             args = parser.parse_args(["/tmp", "--max-files", "100"])
@@ -71,6 +81,8 @@ class TestUniformCliVocabulary:
     def test_every_analyzer_accepts_output_flag(self) -> None:
         """All analyzers accept --output/-o FILE flag."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             parser = build_parser(analyzer)
             args = parser.parse_args(["/tmp", "--output", "out.json"])

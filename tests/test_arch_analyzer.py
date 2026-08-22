@@ -528,7 +528,14 @@ def test_no_analyzer_declares_an_option_it_ignores() -> None:
     """
     import inspect
 
-    for name, analyzer in [("architecture", ArchitectureAnalyzer())]:
+    from drydock.core.registry import available
+
+    analyzers = available()
+    assert len(analyzers) >= 8, (
+        f"expected the full analyzer registry, got {sorted(analyzers)}"
+    )
+
+    for name, analyzer in sorted(analyzers.items()):
         body = inspect.getsource(type(analyzer).__dict__["run"])
         dead = [
             o.name for o in analyzer.options

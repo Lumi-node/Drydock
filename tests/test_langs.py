@@ -343,6 +343,8 @@ class TestRustParser:
         ctx = AnalysisContext(realistic_rust_project)
 
         # Walk all source files and parse them
+        # A loop over an empty collection asserts nothing.
+        assert ctx.walk.files, "nothing to check: ctx.walk.files was empty"
         for sf in ctx.walk.files:
             if sf.lang is None:
                 continue
@@ -382,6 +384,8 @@ class TestLanguageRegistry:
         registry = language_registry()
         matrix = registry.support_matrix()
 
+        # A loop over an empty collection asserts nothing.
+        assert matrix, "nothing to check: matrix was empty"
         for row in matrix:
             assert "language" in row
             assert "fidelity" in row
@@ -401,6 +405,8 @@ class TestLanguageRegistry:
         registry = language_registry()
         matrix = registry.support_matrix()
 
+        # A loop over an empty collection asserts nothing.
+        assert matrix, "nothing to check: matrix was empty"
         for row in matrix:
             assert len(row["extensions"]) > 0
             # Extensions should start with .
@@ -416,6 +422,8 @@ class TestParserProtocolCompliance:
         """Each parser has a name attribute."""
         (tmp_path / "__init__.py").touch()  # Make it a valid project
         ctx = AnalysisContext(tmp_path)
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for name, parser in ctx.languages.all().items():
             assert hasattr(parser, "name")
             assert isinstance(parser.name, str)
@@ -424,6 +432,8 @@ class TestParserProtocolCompliance:
         """Each parser declares extensions."""
         (tmp_path / "__init__.py").touch()
         ctx = AnalysisContext(tmp_path)
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for name, parser in ctx.languages.all().items():
             assert hasattr(parser, "extensions")
             assert isinstance(parser.extensions, (tuple, list))
@@ -432,6 +442,8 @@ class TestParserProtocolCompliance:
         """Each parser declares fidelity (ast or regex)."""
         (tmp_path / "__init__.py").touch()
         ctx = AnalysisContext(tmp_path)
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for name, parser in ctx.languages.all().items():
             assert hasattr(parser, "fidelity")
             assert parser.fidelity in ("ast", "regex")
@@ -440,6 +452,8 @@ class TestParserProtocolCompliance:
         """Each parser has symbols() method."""
         (tmp_path / "__init__.py").touch()
         ctx = AnalysisContext(tmp_path)
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for name, parser in ctx.languages.all().items():
             assert callable(getattr(parser, "symbols", None))
 
@@ -447,6 +461,8 @@ class TestParserProtocolCompliance:
         """Each parser has imports() method."""
         (tmp_path / "__init__.py").touch()
         ctx = AnalysisContext(tmp_path)
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for name, parser in ctx.languages.all().items():
             assert callable(getattr(parser, "imports", None))
 
@@ -454,6 +470,8 @@ class TestParserProtocolCompliance:
         """Each parser has interface() method."""
         (tmp_path / "__init__.py").touch()
         ctx = AnalysisContext(tmp_path)
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for name, parser in ctx.languages.all().items():
             assert callable(getattr(parser, "interface", None))
 

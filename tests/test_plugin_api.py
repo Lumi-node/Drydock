@@ -210,6 +210,8 @@ class TestAnalyzerOptionsAreShared:
     def test_all_built_in_analyzers_have_options(self) -> None:
         """Every analyzer declares its options (even if empty)."""
         analyzers = available()
+        # A loop over an empty collection asserts nothing.
+        assert analyzers.items(), "nothing to check: analyzers.items() was empty"
         for name, analyzer in analyzers.items():
             assert hasattr(analyzer, "options")
             assert isinstance(analyzer.options, (list, tuple))
@@ -265,6 +267,8 @@ class TestLanguageRegistryRobustness:
         registry = language_registry()
         matrix = registry.support_matrix()
 
+        # A loop over an empty collection asserts nothing.
+        assert matrix, "nothing to check: matrix was empty"
         for row in matrix:
             exts = row["extensions"]
             # Should be a non-empty string with space-separated extensions
@@ -309,6 +313,8 @@ class TestAnalysisContextLanguageAccess:
         (tmp_path / "__init__.py").touch()
         ctx = AnalysisContext(tmp_path)
 
+        # A loop over an empty collection asserts nothing.
+        assert ctx.languages.all().items(), "nothing to check: ctx.languages.all().items() was empty"
         for lang_name, parser in ctx.languages.all().items():
             assert hasattr(parser, "symbols")
             assert hasattr(parser, "imports")

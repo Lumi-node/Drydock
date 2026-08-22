@@ -386,6 +386,8 @@ class TestRustResolution:
         imports = parser.imports(source, "src/main.rs")
 
         # All imports should have raw field without "mod " prefix
+        # A loop over an empty collection asserts nothing.
+        assert imports, "nothing to check: imports was empty"
         for imp in imports:
             assert not imp.raw.startswith("mod "), \
                 f"Import raw field should not start with 'mod ': {imp.raw}"
