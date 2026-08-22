@@ -45,6 +45,8 @@ nav:
     - Quick Start (MCP): getting-started/mcp-setup.md
     - Quick Start (CLI): getting-started/cli-usage.md
     - Concepts: getting-started/concepts.md
+  - Concepts:
+    - Plugin Seams: concepts/seams.md
   - Tools:
     - Overview: tools/index.md
     - MCP Server: tools/mcp-server.md

@@ -236,15 +236,21 @@ Drydock/
 # 1. Analyze — understand the architecture
 python3 -m drydock.cli context /path/to/project -o context.json
 
-# 2. Find clean extraction points
+# 2. Find clean extraction points (plugin seams: contracts + implementers)
+python3 -m drydock.cli extract /path/to/project --list-seams --markdown
+
+# 3. Find cluster-based boundaries (tight module groups)
 python3 -m drydock.cli boundaries /path/to/project -o boundaries.json
 
-# 3. Inspect interfaces and dependencies
+# 4. Inspect interfaces and dependencies
 python3 -m drydock.cli interfaces /path/to/project --markdown
 python3 -m drydock.cli dependencies /path/to/project
 
-# 4. Git history — which files are stable?
+# 5. Git history — which files are stable?
 python3 -m drydock.cli git /path/to/project --days 90
+
+# 6. Extract a seam or cluster as a standalone package
+python3 -m drydock.cli extract /path/to/project --seam path/to/contract.py -o /output
 ```
 
 ```

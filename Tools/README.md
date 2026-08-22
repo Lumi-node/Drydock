@@ -119,8 +119,14 @@ python3 -m drydock.cli interfaces /path/to/project -o interfaces.json
 # Where to extract components (identify safe boundaries)
 python3 -m drydock.cli boundaries /path/to/project -o boundaries.json
 
-# Plan an extraction (preview what will happen)
+# Find plugin seams: contracts + their implementations (ranked by extractability)
+python3 -m drydock.cli extract /path/to/project --list-seams --markdown
+
+# Plan an extraction by directory (preview what will happen)
 python3 -m drydock.cli extract /path/to/project --dir component_path --markdown
+
+# Plan extraction of a plugin seam (contract + implementers)
+python3 -m drydock.cli extract /path/to/project --seam path/to/contract.py
 
 # Execute extraction (create standalone package)
 python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
