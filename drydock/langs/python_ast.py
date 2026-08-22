@@ -149,7 +149,38 @@ class PythonParser(BaseParser):
     # -- internals ---------------------------------------------------------
 
     @staticmethod
-    def _imports_from_tree(tree: ast.AST) -> tuple[ImportRef, ...]:
+    def _import_scopes(tree: ast.AST) -> dict[int, str]:
+        """Map each import statement's line to the scope it sits in.
+
+        Module-level imports create load-time dependencies; imports inside a
+        function body or an `if TYPE_CHECKING:` block do not. Distinguishing
+        them is what separates a real circular dependency from a deliberate
+        deferral.
+        """
+        scopes: dict[int, str] = {}
+
+        def walk(node: ast.AST, scope: str) -> None:
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.Import, ast.ImportFrom)):
+                    scopes[child.lineno] = scope
+                    continue
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    walk(child, "function")
+                elif isinstance(child, ast.ClassDef):
+                    walk(child, scope)
+                elif isinstance(child, (ast.If, ast.Try)):
+                    # `if TYPE_CHECKING:` and try/except ImportError fallbacks
+                    # are both conditional, not unconditional load-time edges.
+                    walk(child, "conditional" if scope == "module" else scope)
+                else:
+                    walk(child, scope)
+
+        walk(tree, "module")
+        return scopes
+
+    @classmethod
+    def _imports_from_tree(cls, tree: ast.AST) -> tuple[ImportRef, ...]:
+        scopes = cls._import_scopes(tree)
         refs: list[ImportRef] = []
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -159,6 +190,7 @@ class PythonParser(BaseParser):
                             raw=alias.name,
                             kind="absolute",
                             line=getattr(node, "lineno", 0),
+                            scope=scopes.get(getattr(node, "lineno", 0), "module"),
                         )
                     )
             elif isinstance(node, ast.ImportFrom):
@@ -171,6 +203,7 @@ class PythonParser(BaseParser):
                         # ``from . import sibling`` resolvable.
                         symbols=tuple(a.name for a in node.names),
                         line=getattr(node, "lineno", 0),
+                        scope=scopes.get(getattr(node, "lineno", 0), "module"),
                     )
                 )
         return tuple(refs)

@@ -371,7 +371,16 @@ class ModuleIndex:
             return Resolution(external=True, tier="go-external")
         rel = spec[len(self._go_module) :].strip("/")
         members = self._by_dir.get(rel, [])
-        go_files = tuple(sorted(f for f in members if f.endswith(".go")))
+        # `_test.go` files belong to the package but are never linked into an
+        # importer, so an import of the package does not depend on them.
+        # Counting them made every test file in a widely-imported package look
+        # like a hub with the same afferent coupling as the package itself.
+        go_files = tuple(
+            sorted(
+                f for f in members
+                if f.endswith(".go") and not f.endswith("_test.go")
+            )
+        )
         if go_files:
             # A Go import names a package (a directory), so every file in it is
             # a genuine target.

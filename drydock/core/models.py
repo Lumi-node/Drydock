@@ -98,6 +98,17 @@ class ImportRef:
 
     line: int = 0
 
+    scope: Literal["module", "function", "conditional", "unknown"] = "module"
+    """Where the import statement sits.
+
+    A cycle through a *module-level* import is a genuine circular dependency. A
+    cycle through a function-level or `if TYPE_CHECKING:` import is a deliberate
+    inversion -- the standard way to let a registry import its plugins without
+    a load-time cycle. Drydock's own `core/registry.py` does exactly that, and
+    without this field every one of those deferred imports reads as an
+    architectural violation rather than the fix for one.
+    """
+
 
 @dataclass(frozen=True, slots=True)
 class Param:

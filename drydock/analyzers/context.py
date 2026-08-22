@@ -37,6 +37,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("codemap", "codemap"),
     ("interfaces", "interfaces"),
     ("boundaries", "boundaries"),
+    ("architecture", "architecture"),
     ("dependencies", "dependencies"),
 )
 
@@ -50,7 +51,8 @@ Compile complete project context by running ALL analyzers over one shared pass.
 This is the "understand everything" tool: use it first when dropped into an
 unfamiliar codebase. Returns structure, detected platforms, a code map with
 classes and functions, public interfaces per module, component boundaries with
-extraction risk, and the dependency picture -- plus the project's own README
+extraction risk, the architectural principles the codebase holds to (with the
+evidence for each), and the dependency picture -- plus the project's own README
 and architecture docs.
 
 Every section reports its own status, so a section that failed is visibly
@@ -65,7 +67,7 @@ trims were applied.
                     "progressively and reports what it dropped."),
         Option("skip", str, "",
                help="Comma-separated section names to skip "
-                    "(structure,platforms,codemap,interfaces,boundaries,dependencies)"),
+                    "(structure,platforms,codemap,interfaces,boundaries,architecture,dependencies)"),
         Option("include_docs", bool, True,
                help="Include README / architecture doc excerpts"),
         Option("doc_lines", int, 60,

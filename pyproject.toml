@@ -49,6 +49,7 @@ Source = "https://github.com/Lumi-node/Drydock"
 # privileged "internal" route that plugins cannot reach.
 # ---------------------------------------------------------------------------
 [project.entry-points."drydock.analyzers"]
+architecture = "drydock.analyzers.architecture:ArchitectureAnalyzer"
 codemap      = "drydock.analyzers.codemap:CodemapAnalyzer"
 boundaries   = "drydock.analyzers.boundaries:BoundariesAnalyzer"
 interfaces   = "drydock.analyzers.interfaces:InterfacesAnalyzer"
@@ -57,6 +58,15 @@ structure    = "drydock.analyzers.structure:StructureAnalyzer"
 platforms    = "drydock.analyzers.platforms:PlatformsAnalyzer"
 git          = "drydock.analyzers.git_history:GitHistoryAnalyzer"
 context      = "drydock.analyzers.context:ContextAnalyzer"
+
+[project.entry-points."drydock.principles"]
+acyclic-dependencies     = "drydock.arch.builtins:AcyclicDependencies"
+layering                 = "drydock.arch.builtins:Layering"
+stable-dependencies      = "drydock.arch.builtins:StableDependencies"
+stable-abstractions      = "drydock.arch.builtins:StableAbstractions"
+dependency-inversion     = "drydock.arch.builtins:DependencyInversion"
+no-god-modules           = "drydock.arch.builtins:NoGodModules"
+tests-use-public-surface = "drydock.arch.builtins:TestsUsePublicSurface"
 
 [project.entry-points."drydock.languages"]
 python     = "drydock.langs.python_ast:PythonParser"

@@ -9,6 +9,7 @@ the plugin contract, so can yours.
 from __future__ import annotations
 
 from ..core.registry import registry
+from .architecture import ArchitectureAnalyzer
 from .boundaries import BoundariesAnalyzer
 from .codemap import CodemapAnalyzer
 from .context import ContextAnalyzer
@@ -21,6 +22,7 @@ from .structure import StructureAnalyzer
 for _analyzer in (
     CodemapAnalyzer(),
     BoundariesAnalyzer(),
+    ArchitectureAnalyzer(),
     InterfacesAnalyzer(),
     DependenciesAnalyzer(),
     StructureAnalyzer(),
@@ -31,6 +33,7 @@ for _analyzer in (
     registry.register(_analyzer)
 
 __all__ = [
+    "ArchitectureAnalyzer",
     "BoundariesAnalyzer",
     "CodemapAnalyzer",
     "ContextAnalyzer",
