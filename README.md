@@ -56,6 +56,7 @@ Then just ask your AI assistant: *"Analyze the boundaries of this project"* — 
 | `drydock_boundaries` | "Where can I safely extract components?" |
 | `drydock_extract` | "Extract this component as a standalone package" (plan-only by default) |
 | `drydock_architecture` | "What are the design principles and architectural properties?" |
+| `drydock_security` | "Which modules handle secrets? Can ingress reach execution? What's the blast radius?" |
 | `drydock_dependencies` | "What does this project depend on?" |
 | `drydock_interfaces` | "What does each module expose?" |
 | `drydock_structure` | "How big and deep is this codebase?" |

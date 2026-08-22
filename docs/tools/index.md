@@ -17,6 +17,7 @@ Drydock's tools are organized by function. All analyzers output JSON by default 
 | [boundary_detector.py](boundary-detector.md) | "Where can I safely extract components?" |
 | [interface_extractor.py](interface-extractor.md) | "What does each module expose?" |
 | [architecture.py](architecture.md) | "What are the design principles?" |
+| [security.py](security.md) | "Which modules handle secrets? Can ingress reach execution? What's the blast radius?" |
 | [dependency_analyzer.py](dependency-analyzer.md) | "What does this project depend on?" |
 | [structure_analyzer.py](structure-analyzer.md) | "How big and deep is this codebase?" |
 | [platform_detector.py](platform-detector.md) | "What tech stack / runtimes are used?" |
