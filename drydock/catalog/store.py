@@ -385,19 +385,33 @@ class Catalog:
         args: list[Any] = [_fts_query(query)]
         if kind:
             sql += " AND subject_kind = ?"; args.append(kind)
-        sql += f" ORDER BY rank LIMIT {int(limit)}"
+        sql += f" ORDER BY rank LIMIT {max(int(limit) * 4, int(limit) + 20)}"
         try:
             rows = self.conn.execute(sql, args).fetchall()
         except sqlite3.OperationalError:
             return []   # malformed FTS expression: no results, not a crash
-        return [
-            SearchHit(
-                subject_id=r["subject_id"], subject_kind=r["subject_kind"],
-                repo_id=r["repo_id"], title=r["title"],
-                snippet=(r["snip"] or "").strip(), rank=float(r["rank"] or 0.0),
+        # Collapse hits that are the same thing seen twice. A file can belong
+        # to more than one component -- a seam and a cluster that overlaps it --
+        # so its symbols are indexed once per component. That is correct in the
+        # data model ("this component exposes X") but reads as a broken search
+        # when the same name comes back three times. Dedupe on what a reader
+        # can actually distinguish, keeping the best-ranked instance.
+        seen: set[tuple[str, str, str, str]] = set()
+        hits: list[SearchHit] = []
+        for r in rows:
+            snippet = (r["snip"] or "").strip()
+            key = (r["subject_kind"], r["repo_id"], r["title"], snippet)
+            if key in seen:
+                continue
+            seen.add(key)
+            hits.append(
+                SearchHit(
+                    subject_id=r["subject_id"], subject_kind=r["subject_kind"],
+                    repo_id=r["repo_id"], title=r["title"],
+                    snippet=snippet, rank=float(r["rank"] or 0.0),
+                )
             )
-            for r in rows
-        ]
+        return hits[:limit]
 
     def stats(self) -> dict[str, Any]:
         c = self.conn

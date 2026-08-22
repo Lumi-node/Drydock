@@ -220,6 +220,166 @@ def _run_extract(project_path: str, cluster: int = -1, dir: str = "", files: str
         })
 
 
+def _catalog_search(query: str, kind: str = "", limit: int = 25) -> str:
+    """Full-text search across ingested repositories and components.
+
+    Answers the primary question the catalog exists to solve: "Do I already have
+    a component or capability that does X?" Search indexes repository names,
+    component names, contracts, and extracted public symbols.
+    """
+    from .catalog.store import Catalog
+
+    try:
+        catalog = Catalog()
+        hits = catalog.search(query, kind=kind or None, limit=limit)
+        return dumps([{
+            "subject_id": h.subject_id,
+            "subject_kind": h.subject_kind,
+            "repo_id": h.repo_id,
+            "title": h.title,
+            "snippet": h.snippet,
+            "rank": h.rank,
+        } for h in hits])
+    finally:
+        catalog.close()
+
+
+def _catalog_list() -> str:
+    """List all ingested repositories in the catalog."""
+    from .catalog.store import Catalog
+
+    try:
+        catalog = Catalog()
+        repos = catalog.repos()
+        return dumps([{
+            "id": r.id,
+            "name": r.name,
+            "source": r.source,
+            "commit_sha": r.commit_sha,
+            "branch": r.branch,
+            "languages": r.languages,
+            "file_count": r.file_count,
+            "ingested_at": r.ingested_at,
+        } for r in repos])
+    finally:
+        catalog.close()
+
+
+def _catalog_components(repo: str = "", kind: str = "", language: str = "",
+                        min_cohesion: float = 0.0, stored_only: bool = False) -> str:
+    """List components in the catalog with optional filtering.
+
+    Args:
+        repo: Filter by repository id (empty = all repos).
+        kind: Filter by component kind (seam, cluster, directory, manual).
+        language: Filter by programming language.
+        min_cohesion: Minimum cohesion score (0.0-1.0); 0 = no filter.
+        stored_only: Show only components whose code is stored in the catalog.
+    """
+    from .catalog.store import Catalog
+
+    try:
+        catalog = Catalog()
+        components = catalog.components(
+            repo_id=repo or None,
+            kind=kind or None,
+            language=language or None,
+            min_cohesion=min_cohesion if min_cohesion > 0 else None,
+            stored_only=stored_only,
+        )
+        return dumps([{
+            "id": c.id,
+            "repo_id": c.repo_id,
+            "name": c.name,
+            "kind": c.kind,
+            "contract": c.contract,
+            "cohesion": c.cohesion,
+            "languages": c.languages,
+            "file_count": c.file_count,
+            "is_stored": c.is_stored,
+            "summary": c.summary,
+        } for c in components])
+    finally:
+        catalog.close()
+
+
+def _catalog_facts(repo: str = "") -> str:
+    """List architectural facts discovered during analysis.
+
+    Facts capture high-level observations about a repository's structure
+    and architecture, with evidence that could guide refactoring.
+
+    Args:
+        repo: Filter by repository id (empty = all repos).
+    """
+    from .catalog.store import Catalog
+
+    try:
+        catalog = Catalog()
+        facts = catalog.facts(repo_id=repo or None)
+        return dumps([{
+            "id": f.id,
+            "repo_id": f.repo_id,
+            "principle": f.principle,
+            "name": f.name,
+            "verdict": f.verdict,
+            "summary": f.summary,
+            "derived": f.derived,
+            "recorded_at": f.recorded_at,
+        } for f in facts])
+    finally:
+        catalog.close()
+
+
+def _catalog_ingest(project_path: str, store: bool = False) -> str:
+    """Ingest a project into the catalog, recording its structure and components.
+
+    This mutates the user's catalog and should only be called when explicitly
+    requested. Idempotent: ingesting the same commit twice updates existing
+    records rather than creating duplicates.
+
+    Args:
+        project_path: Absolute or relative path to the project to ingest.
+        store: If True, store extracted component code trees in the catalog.
+               Without this, only metadata is recorded.
+    """
+    from pathlib import Path
+    from .catalog.store import Catalog
+    from .core.output import Reporter
+
+    try:
+        root = Path(project_path).expanduser()
+        if not root.exists():
+            return dumps({"error": f"project path not found: {project_path}"})
+        if not root.is_dir():
+            return dumps({"error": f"not a directory: {project_path}"})
+
+        try:
+            from .catalog.ingest import ingest
+        except ImportError as exc:
+            return dumps({"error": f"ingest module not available: {exc}"})
+
+        catalog = Catalog()
+        reporter = Reporter(quiet=True)
+        result = ingest(
+            catalog,
+            root,
+            store_components=store,
+            reporter=reporter,
+        )
+
+        return dumps({
+            "repo_id": result.repo_id,
+            "components_recorded": result.components_recorded,
+            "components_stored": result.components_stored,
+            "facts_recorded": result.facts_recorded,
+            "capabilities_recorded": result.capabilities_recorded,
+            "failures": result.failures if result.failures else None,
+        })
+    except Exception as exc:
+        return dumps({"error": f"{type(exc).__name__}: {exc}"})
+
+
 def build_server(name: str = "drydock"):
     """Construct a FastMCP server exposing every registered analyzer."""
     try:
@@ -262,6 +422,53 @@ def build_server(name: str = "drydock"):
             "Extract a component from a project as a standalone package. "
             "By default returns a reviewable plan without writing files. "
             "Requires exactly one selection: cluster, dir, or files."
+        ),
+    )
+
+    # Add hand-written catalog tools
+    server.add_tool(
+        _catalog_search,
+        name="drydock_catalog_search",
+        description=(
+            "Search the catalog for components, repositories, or capabilities. "
+            "This is the primary tool for answering: Do I already have something "
+            "that does X? Full-text search across names, contracts, and public symbols."
+        ),
+    )
+
+    server.add_tool(
+        _catalog_list,
+        name="drydock_catalog_list",
+        description=(
+            "List all ingested repositories in the catalog."
+        ),
+    )
+
+    server.add_tool(
+        _catalog_components,
+        name="drydock_catalog_components",
+        description=(
+            "List components in the catalog with optional filtering by repository, "
+            "kind, language, cohesion score, and storage status."
+        ),
+    )
+
+    server.add_tool(
+        _catalog_facts,
+        name="drydock_catalog_facts",
+        description=(
+            "List architectural facts (high-level findings) about repositories, "
+            "with evidence that may guide refactoring decisions."
+        ),
+    )
+
+    server.add_tool(
+        _catalog_ingest,
+        name="drydock_catalog_ingest",
+        description=(
+            "Ingest a project into the catalog, recording its structure and components. "
+            "This operation mutates the user's catalog. Idempotent: ingesting the same "
+            "commit twice updates existing records rather than duplicating them."
         ),
     )
 
