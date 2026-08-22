@@ -34,6 +34,8 @@ class TestOrphanDetection:
         result = boundaries.run(ctx)
 
         orphans = result.get("orphans", [])
+        # A loop over an empty collection asserts nothing.
+        assert orphans, "nothing to check: orphans was empty"
         for orphan in orphans:
             # orphan should be a FileId (string with extension)
             assert isinstance(orphan, str)
