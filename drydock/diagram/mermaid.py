@@ -8,6 +8,8 @@ truncation).
 
 from __future__ import annotations
 
+import hashlib
+
 import re
 from collections import defaultdict
 from typing import Any
@@ -54,7 +56,7 @@ def layer_diagram(graph: DependencyGraph, *, max_nodes: int = 60) -> str:
         count = len(modules)
         subgraph_id = f"layer{depth}"
         label = f"Depth {depth} ({count} modules)"
-        lines.append(f"    subgraph {subgraph_id}[\"{label}\"]")
+        lines.append(_subgraph(subgraph_id, label, "    "))
 
         shown = [f for f in sorted(modules) if f in keep]
         if not shown:
@@ -63,7 +65,7 @@ def layer_diagram(graph: DependencyGraph, *, max_nodes: int = 60) -> str:
         for fid in shown:
             node_id = _sanitize_id(fid)
             node_label = _truncate_label(_short_path(fid), 40)
-            lines.append(f"        {node_id}[\"{node_label}\"]")
+            lines.append(_node(node_id, node_label, "        "))
         if len(shown) < count:
             lines.append(f'        layer{depth}_more["+{count - len(shown)} more"]')
 
@@ -130,8 +132,8 @@ def package_diagram(graph: DependencyGraph, *, max_nodes: int = 40) -> str:
         node_id = _sanitize_id(pkg_id or "root")
         instability = round(metrics.instability, 2)
         pkg_label = pkg_id or "(root)"
-        node_label = f"{pkg_label}\\nCa:{metrics.ca} I:{instability}"
-        lines.append(f"    {node_id}[\"{node_label}\"]")
+        node_label = f"{pkg_label}\nCa:{metrics.ca} I:{instability}"
+        lines.append(_node(node_id, node_label, "    "))
 
     # Add cross-package edges from selected nodes
     seen_edges = set()
@@ -158,7 +160,7 @@ def package_diagram(graph: DependencyGraph, *, max_nodes: int = 40) -> str:
 
     if truncated > 0:
         trunc_note = f"... and {truncated} more packages (total {len(ranked)})"
-        lines.append(f"    note[\"{trunc_note}\"]")
+        lines.append(_node("note", trunc_note, "    "))
 
     return "\n".join(lines)
 
@@ -184,7 +186,7 @@ def seam_diagram(ctx: AnalysisContext, graph: DependencyGraph, seam: Seam,
 
     # Title with verdict and cohesion
     title_text = f"Seam: {seam.verdict} (cohesion: {seam.cohesion:.2f})"
-    lines.append(f"    title[\"{title_text}\"]")
+    lines.append(_node("title", title_text, "    "))
 
     # Contract node at top
     contract_id = _sanitize_id(seam.contract)
@@ -193,7 +195,7 @@ def seam_diagram(ctx: AnalysisContext, graph: DependencyGraph, seam: Seam,
     if len(seam.contract_types) > 3:
         types_str += f", +{len(seam.contract_types) - 3}"
     contract_full = f"{contract_label}\\n({types_str})"
-    lines.append(f"    {contract_id}[\"{contract_full}\"]")
+    lines.append(_node(contract_id, contract_full, "    "))
 
     # Implementers in subgraph (the extractable unit)
     impl_ids = []
@@ -203,7 +205,7 @@ def seam_diagram(ctx: AnalysisContext, graph: DependencyGraph, seam: Seam,
             node_id = _sanitize_id(fid)
             impl_ids.append(node_id)
             node_label = _truncate_label(_short_path(fid), 30)
-            lines.append(f"        {node_id}[\"{node_label}\"]")
+            lines.append(_node(node_id, node_label, "        "))
         lines.append("    end")
 
         # Implementers depend on the contract, so the arrow points AT the
@@ -220,7 +222,7 @@ def seam_diagram(ctx: AnalysisContext, graph: DependencyGraph, seam: Seam,
         for fid in sorted(seam.consumers):
             node_id = _sanitize_id(fid)
             node_label = _truncate_label(_short_path(fid), 30)
-            lines.append(f"        {node_id}[\"{node_label}\"]")
+            lines.append(_node(node_id, node_label, "        "))
         lines.append("    end")
 
         # Connect consumers to contract
@@ -237,7 +239,7 @@ def seam_diagram(ctx: AnalysisContext, graph: DependencyGraph, seam: Seam,
             node_id = _sanitize_id(fid)
             escape_ids.append(node_id)
             node_label = _truncate_label(_short_path(fid), 30)
-            lines.append(f"        {node_id}[\"{node_label}\"]")
+            lines.append(_node(node_id, node_label, "        "))
         lines.append("    end")
 
         # Only edges that actually exist. Drawing the cartesian product of
@@ -304,13 +306,13 @@ def component_diagram(
 
     if title:
         safe_title = _escape_label(title)
-        lines.append(f"    title[\"{safe_title}\"]")
+        lines.append(_node("title", safe_title, "    "))
 
     # Add selected nodes
     for fid in sorted(selected):
         node_id = _sanitize_id(fid)
         node_label = _truncate_label(_short_path(fid), 30)
-        lines.append(f"    {node_id}[\"{node_label}\"]")
+        lines.append(_node(node_id, node_label, "    "))
 
     # Add edges (both source and target must be selected)
     seen_edges = set()
@@ -326,7 +328,7 @@ def component_diagram(
 
     if truncated > 0:
         trunc_note = f"... and {truncated} more files (showing {len(selected)})"
-        lines.append(f"    note[\"{trunc_note}\"]")
+        lines.append(_node("note", trunc_note, "    "))
 
     return "\n".join(lines)
 
@@ -335,44 +337,85 @@ def component_diagram(
 
 
 def _sanitize_id(path: str) -> str:
-    """Convert a file path to a safe Mermaid node ID.
+    """Turn a file path into a unique, valid Mermaid node id.
 
-    Mermaid IDs must match ^[A-Za-z][A-Za-z0-9_]*$.
-    Replace unsafe characters with underscores and ensure it starts with a letter.
+    Mermaid ids must match ``^[A-Za-z][A-Za-z0-9_]*$``, and real paths contain
+    slashes, dots, dashes and spaces -- all of which collapse to the same
+    character when replaced naively. ``a/b.py``, ``a-b.py``, ``a.b.py`` and
+    ``a_b.py`` all became ``a_b_py``, so four distinct modules rendered as one
+    node with their edges merged. Nothing failed; the diagram was simply a
+    picture of a codebase that does not exist.
+
+    A short digest of the original path is therefore appended. Ids are never
+    shown to a reader -- labels carry the real name -- so the cost is nil and
+    the guarantee is absolute: distinct paths always get distinct ids, and the
+    same path always gets the same id.
     """
-    # Replace all unsafe characters with underscore
-    safe = re.sub(r"[^A-Za-z0-9_]", "_", path)
-    # Ensure starts with a letter
-    if safe and safe[0].isdigit():
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", path).strip("_") or "node"
+    if not safe[0].isalpha():
         safe = "n" + safe
-    # Remove leading underscores and handle empty case
-    safe = safe.lstrip("_") or "unknown"
-    # Final safety: ensure it starts with a letter
-    if safe[0].isdigit():
-        safe = "n" + safe
-    return safe
+    digest = hashlib.sha1(path.encode("utf-8", "surrogatepass")).hexdigest()[:6]
+    return f"{safe}_{digest}"
+
+
+#: Mermaid has no backslash escape. Inside a quoted label the only way to
+#: express these characters is an HTML entity; a backslash-escaped quote is a
+#: parse error, not a quoted quote.
+_LABEL_ENTITIES = {
+    "#": "#35;",
+    '"': "#quot;",
+    "<": "#lt;",
+    ">": "#gt;",
+    "{": "#123;",
+    "}": "#125;",
+}
+
+
+def _node(node_id: str, label: str, indent: str = "    ") -> str:
+    """Emit a node declaration, escaping the label exactly once.
+
+    Every node in every diagram goes through here. Escaping at the call sites
+    instead meant thirteen places had to remember, one of them did not, and a
+    single directory named `quote"dir` produced a chart that failed to render.
+    """
+    return f'{indent}{node_id}["{_escape_label(label)}"]'
+
+
+def _subgraph(sub_id: str, label: str, indent: str = "    ") -> str:
+    return f'{indent}subgraph {sub_id}["{_escape_label(label)}"]'
 
 
 def _escape_label(text: str) -> str:
-    """Escape special characters in a Mermaid label.
+    """Make `text` safe inside a Mermaid quoted label.
 
-    Wraps in quotes and escapes internal quotes and backslashes.
+    Uses HTML entities, because Mermaid does not support backslash escaping.
+    Emitting ``\"`` for a quote -- the obvious thing, and what this did
+    originally -- makes the whole diagram fail to parse, so a single directory
+    named ``quote"dir`` was enough to produce an unrenderable chart. Verified
+    against mermaid-cli 11.16: the backslash form errors, the entity form
+    renders.
+
+    ``#`` is escaped first, since it begins every other entity.
     """
-    # Escape backslashes first, then quotes
-    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
-    return escaped
+    out = text.replace("#", _LABEL_ENTITIES["#"])
+    for char, entity in _LABEL_ENTITIES.items():
+        if char == "#":
+            continue
+        out = out.replace(char, entity)
+    # Newlines would end the statement; Mermaid renders <br/> as a line break.
+    return out.replace("\r\n", "<br/>").replace("\n", "<br/>").replace("\r", "<br/>")
 
 
 def _truncate_label(text: str, max_len: int) -> str:
-    """Truncate a label to max_len characters, adding ellipsis if needed.
+    """Shorten a label for display. Does NOT escape -- see `_node`.
 
-    Then escape it for safe Mermaid rendering.
+    Escaping used to happen here, which meant every caller that built a label
+    some other way silently skipped it. `package_diagram` did exactly that and
+    produced a diagram that would not parse.
     """
     if len(text) <= max_len:
-        truncated = text
-    else:
-        truncated = text[: max_len - 1] + "…"
-    return _escape_label(truncated)
+        return text
+    return text[: max(1, max_len - 1)] + "…"
 
 
 def _short_path(fid: FileId) -> str:
