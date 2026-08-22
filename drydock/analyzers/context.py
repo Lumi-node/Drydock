@@ -62,7 +62,7 @@ trims were applied.
 """.strip()
 
     options: tuple[Option, ...] = (
-        Option("budget", int, 0,
+        Option("budget", int, 0, minimum=0,
                help="Target output size in lines (0 = no limit). Trims detail "
                     "progressively and reports what it dropped."),
         Option("skip", str, "",
@@ -70,7 +70,7 @@ trims were applied.
                     "(structure,platforms,codemap,interfaces,boundaries,architecture,dependencies)"),
         Option("include_docs", bool, True,
                help="Include README / architecture doc excerpts"),
-        Option("doc_lines", int, 60,
+        Option("doc_lines", int, 60, minimum=1,
                help="Max lines to keep from each project doc"),
     )
 
@@ -80,7 +80,7 @@ trims were applied.
         budget = int(opts.get("budget") or 0)
         skip = {s.strip() for s in str(opts.get("skip") or "").split(",") if s.strip()}
         include_docs = bool(opts.get("include_docs", True))
-        doc_lines = int(opts.get("doc_lines") or 60)
+        doc_lines = int(opts.get("doc_lines") if opts.get("doc_lines") is not None else 60)
 
         result: dict[str, Any] = {
             "meta": ctx.meta() | {"compiler": "drydock.context", "version": _version()},

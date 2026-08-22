@@ -57,7 +57,7 @@ def add_common_arguments(parser: argparse.ArgumentParser) -> None:
     scope.add_argument("--no-tests", dest="include_tests", action="store_false",
                        default=True,
                        help="Exclude files classified as tests from the analysis")
-    scope.add_argument("--max-files", type=int, default=None, metavar="N",
+    scope.add_argument("--max-files", type=_positive_int, default=None, metavar="N",
                        help="Stop after N files (partial results are flagged)")
     scope.add_argument("--skip-dir", action="append", default=[], metavar="NAME",
                        help="Additional directory name to skip (repeatable)")
@@ -78,11 +78,47 @@ def add_options(parser: argparse.ArgumentParser, options: Sequence[Option]) -> N
             kwargs.pop("default", None)
             kwargs["default"] = opt.default
         else:
-            kwargs["type"] = opt.type
+            kwargs["type"] = _bounded(opt) if opt.type is int else opt.type
             if opt.choices:
                 kwargs["choices"] = list(opt.choices)
             kwargs["metavar"] = opt.name.upper().replace("_", "-")
         group.add_argument(*opt.flags, **kwargs)
+
+
+def _positive_int(raw: str) -> int:
+    """A file limit below 1 can only be a mistake; 0 would analyse nothing."""
+    try:
+        value = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expects an integer, got {raw!r}")
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {value}")
+    return value
+
+
+def _bounded(opt: Option):
+    """argparse type that rejects out-of-range numbers with a clear message.
+
+    A negative limit is always a mistake, and silently honouring it produced
+    empty analyses that looked like real results.
+    """
+    def parse(raw: str) -> int:
+        try:
+            value = int(raw)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{opt.flag} expects an integer, got {raw!r}")
+        low = opt.minimum if opt.minimum is not None else 0
+        if value < low:
+            raise argparse.ArgumentTypeError(
+                f"{opt.flag} must be >= {low}, got {value}"
+            )
+        if opt.maximum is not None and value > opt.maximum:
+            raise argparse.ArgumentTypeError(
+                f"{opt.flag} must be <= {opt.maximum}, got {value}"
+            )
+        return value
+    parse.__name__ = "int"
+    return parse
 
 
 def policy_from_args(args: argparse.Namespace) -> WalkPolicy:
