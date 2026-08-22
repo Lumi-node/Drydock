@@ -9,11 +9,12 @@ Focuses on external/third-party dependency enumeration, internal import graphs, 
 ### CLI
 
 ```bash
-python dependency_analyzer.py <project_path>
-python dependency_analyzer.py <project_path> --output deps.json
-python dependency_analyzer.py <project_path> --markdown
-python dependency_analyzer.py <project_path> --json
+drydock dependencies <project_path>
+drydock dependencies <project_path> --output deps.json
+drydock dependencies <project_path> --markdown
 ```
+
+Default output is JSON. Add `--markdown` or `-m` for human-readable format.
 
 ### MCP
 
@@ -21,7 +22,7 @@ python dependency_analyzer.py <project_path> --json
 drydock_dependencies(project_path: str) -> str
 ```
 
-Returns dependency analysis as JSON.
+Returns dependency analysis as JSON by default. Pass `markdown=true` for human-readable output.
 
 ## Example Output
 
@@ -139,5 +140,9 @@ Returns dependency analysis as JSON.
 |------|------|---------|-------------|
 | `project_path` | positional | required | Path to project root |
 | `--output`, `-o` | string | stdout | Output file path |
-| `--markdown`, `-m` | flag | false | Output as Markdown instead of JSON |
-| `--json` | flag | false | Force JSON output |
+| `--markdown`, `-m` | flag | false | Output as Markdown (default: JSON) |
+| `--compact`, `-c` | flag | false | Compact JSON, no indentation |
+| `--no-tests` | flag | false | Exclude test files from analysis |
+| `--max-files` | int | unlimited | Stop after N files (partial results flagged) |
+| `--skip-dir` | string | repeatable | Additional directory name to skip |
+| `--follow-symlinks` | flag | false | Follow symlinked directories |

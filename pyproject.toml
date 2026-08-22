@@ -1,0 +1,98 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "drydock"
+version = "0.2.0"
+description = "An agentic toolchest for deconstructing, analyzing, and reconstructing software architectures."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Andrew Young" }]
+keywords = ["static-analysis", "architecture", "mcp", "codemap", "ai-agents"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+# The core is stdlib-only, on purpose. Everything below is an opt-in extra.
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.2"]
+# `tomli` only for 3.10, where `tomllib` is not yet in the stdlib. The
+# package itself never needs it -- the analyzers degrade gracefully without a
+# TOML reader -- but the tests assert that generated pyproject/Cargo files
+# actually parse, and that assertion is worth running on every supported
+# version rather than skipping on the oldest one.
+dev = ["pytest>=8", "pytest-cov>=5", "tomli>=2; python_version < '3.11'"]
+docs = [
+  "mkdocs-material==9.5.49",
+  "mkdocstrings[python]==0.27.0",
+]
+
+[project.scripts]
+drydock = "drydock.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Lumi-node/Drydock"
+Documentation = "https://lumi-node.github.io/Drydock/"
+Source = "https://github.com/Lumi-node/Drydock"
+
+# ---------------------------------------------------------------------------
+# Plugin surface.
+#
+# Third-party packages extend Drydock by advertising these entry points; the
+# built-ins below go through exactly the same registration path, so there is no
+# privileged "internal" route that plugins cannot reach.
+# ---------------------------------------------------------------------------
+[project.entry-points."drydock.analyzers"]
+architecture = "drydock.analyzers.architecture:ArchitectureAnalyzer"
+codemap      = "drydock.analyzers.codemap:CodemapAnalyzer"
+boundaries   = "drydock.analyzers.boundaries:BoundariesAnalyzer"
+interfaces   = "drydock.analyzers.interfaces:InterfacesAnalyzer"
+dependencies = "drydock.analyzers.dependencies:DependenciesAnalyzer"
+structure    = "drydock.analyzers.structure:StructureAnalyzer"
+platforms    = "drydock.analyzers.platforms:PlatformsAnalyzer"
+git          = "drydock.analyzers.git_history:GitHistoryAnalyzer"
+context      = "drydock.analyzers.context:ContextAnalyzer"
+
+[project.entry-points."drydock.principles"]
+acyclic-dependencies     = "drydock.arch.builtins:AcyclicDependencies"
+layering                 = "drydock.arch.builtins:Layering"
+stable-dependencies      = "drydock.arch.builtins:StableDependencies"
+stable-abstractions      = "drydock.arch.builtins:StableAbstractions"
+dependency-inversion     = "drydock.arch.builtins:DependencyInversion"
+no-god-modules           = "drydock.arch.builtins:NoGodModules"
+tests-use-public-surface = "drydock.arch.builtins:TestsUsePublicSurface"
+
+[project.entry-points."drydock.languages"]
+python     = "drydock.langs.python_ast:PythonParser"
+javascript = "drydock.langs.javascript:JavaScriptParser"
+typescript = "drydock.langs.javascript:TypeScriptParser"
+rust       = "drydock.langs.rust:RustParser"
+go         = "drydock.langs.go:GoParser"
+csharp     = "drydock.langs.csharp:CSharpParser"
+java       = "drydock.langs.java:JavaParser"
+
+[tool.hatch.build.targets.wheel]
+packages = ["drydock"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+  "slow: marks tests that walk large trees",
+  "requires_git: marks tests that shell out to git",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

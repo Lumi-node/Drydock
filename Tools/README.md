@@ -1,9 +1,11 @@
-# Drydock Tools
+# Drydock CLI Tools
 
-Utilities for analyzing, extracting, scaffolding, building, and shipping projects.
+All Drydock tools are now available via the unified `drydock` CLI, installed with `pip install -e .`.
 
 **Primary purpose:** Accelerate AI agents working with codebases. All analyzers output
 JSON by default (machine-consumable) with optional `--markdown` for human review.
+
+For backward compatibility, the old `Tools/analyzers/*.py` paths still work and print a deprecation notice.
 
 ## Directory Structure
 
@@ -12,11 +14,14 @@ Tools/
 ├── mcp_server.py       # MCP server (use analyzers from any AI assistant)
 ├── intake/             # Project intake tools
 ├── analyzers/          # Code analysis + AI context tools
-├── extractors/         # Component extraction tools (planned)
-├── scaffolders/        # Project scaffolding tools
-├── validators/         # Validation tools (planned)
 ├── builders/           # Build and ship tools (Oryx, containerd)
-└── shippers/           # Artifact shipping tools (planned)
+└── shippers/           # Artifact shipping tools
+
+drydock/
+├── extract/            # Component extraction (package extraction, import rewriting)
+├── analyzers/          # All analysis tools
+├── langs/              # Language-specific parsers (Python AST, JavaScript, Go, Rust, etc.)
+└── core/               # Shared models and utilities
 ```
 
 ## MCP Server (AI Assistant Integration)
@@ -24,8 +29,8 @@ Tools/
 Use Drydock analyzers directly from Claude Code, Cursor, VS Code, or any MCP-compatible assistant.
 
 ```bash
-# One-time setup
-pip install mcp
+# Install with MCP support
+pip install -e ".[mcp]"
 ```
 
 **Claude Code** (`~/.claude/settings.json`):
@@ -34,7 +39,7 @@ pip install mcp
   "mcpServers": {
     "drydock": {
       "command": "python",
-      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+      "args": ["-m", "drydock.mcp"]
     }
   }
 }
@@ -46,7 +51,7 @@ pip install mcp
   "servers": {
     "drydock": {
       "command": "python",
-      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+      "args": ["-m", "drydock.mcp"]
     }
   }
 }
@@ -59,10 +64,13 @@ pip install mcp
 | `drydock_context` | One-shot full analysis (runs all analyzers) |
 | `drydock_codemap` | Map files, classes, functions, entry points |
 | `drydock_boundaries` | Find component clusters and extraction risks |
+| `drydock_extract` | Extract component as standalone package (plan-only by default) |
+| `drydock_architecture` | Analyze architectural principles and design facts |
 | `drydock_dependencies` | Map external and internal dependencies |
 | `drydock_interfaces` | Extract public API surfaces |
 | `drydock_structure` | File counts, types, sizes, depth |
 | `drydock_platforms` | Detect runtimes (Node, Python, Rust, Go, .NET) |
+| `drydock_git` | Analyze git history for extraction stability and risk |
 
 ## Quick Reference
 
@@ -70,60 +78,70 @@ pip install mcp
 
 ```bash
 # Generate a complete AI-ready context for any project:
-python analyzers/context_compiler.py <project_path> --output context.json
+python3 -m drydock.cli context <project_path> --output context.json
 
 # Or human-readable:
-python analyzers/context_compiler.py <project_path> --markdown --output context.md
+python3 -m drydock.cli context <project_path> --markdown --output context.md
 ```
 
 This runs ALL analyzers and compiles a single document an AI agent can consume
 to fully understand a project. Use this first, then drill into specifics.
 
-### Intake
+### All Analyzers & Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `git_intake.py` | Bring projects into Drydock | `python intake/git_intake.py <url_or_path> [--shallow] [--analyze]` |
+| Tool | What it answers | Default Output |
+|------|----------------|---|
+| `context` | **Everything** (runs all analyzers) | JSON |
+| `codemap` | "What's in this codebase?" | JSON |
+| `interfaces` | "What does each module expose?" | JSON |
+| `boundaries` | "Where should I cut?" | JSON |
+| `extract` | "Create standalone package from selection" | JSON (plan), Files (execute) |
+| `architecture` | "What are the design principles?" | JSON |
+| `dependencies` | "What depends on what?" | JSON |
+| `structure` | "How big/deep is this?" | JSON |
+| `platforms` | "What platforms/runtimes?" | JSON |
+| `git` | "What's stable/volatile?" | JSON |
 
-### Analyzers (AI Agent Tools)
-
-| Tool | What it answers | Output |
-|------|----------------|--------|
-| `context_compiler.py` | **Everything** (runs all analyzers) | JSON/md |
-| `codemap.py` | "What's in this codebase?" - files, classes, functions, entry points | JSON/md |
-| `interface_extractor.py` | "What does each module expose?" - public APIs, signatures | JSON/md |
-| `boundary_detector.py` | "Where should I cut?" - component clusters, bridge files, orphans | JSON/md |
-| `dependency_analyzer.py` | "What depends on what?" - external & internal deps (multi-lang) | JSON/md |
-| `structure_analyzer.py` | "How big/deep is this?" - file counts, types, sizes | JSON/md |
-| `platform_detector.py` | "What platforms/runtimes?" - Node, Python, Rust, Go, .NET, etc. | JSON/md |
-| `git_analyzer.py` | "What's stable/volatile?" - hot files, coupling, contributors | md/JSON |
+Add `--markdown` or `-m` to any command for human-readable output. Extract defaults to plan-only (no writes) unless you provide `-o`.
 
 ### Usage Patterns
 
 ```bash
 # Full context (one-shot, best for AI agents)
-python analyzers/context_compiler.py /path/to/project -o context.json
+python3 -m drydock.cli context /path/to/project -o context.json
 
 # Quick code map
-python analyzers/codemap.py /path/to/project -o codemap.json
+python3 -m drydock.cli codemap /path/to/project -o codemap.json
 
 # Just the public interfaces
-python analyzers/interface_extractor.py /path/to/project -o interfaces.json
+python3 -m drydock.cli interfaces /path/to/project -o interfaces.json
 
-# Where to extract components
-python analyzers/boundary_detector.py /path/to/project -o boundaries.json
+# Where to extract components (identify safe boundaries)
+python3 -m drydock.cli boundaries /path/to/project -o boundaries.json
+
+# Plan an extraction (preview what will happen)
+python3 -m drydock.cli extract /path/to/project --dir component_path --markdown
+
+# Execute extraction (create standalone package)
+python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
+
+# Architecture analysis (design principles and metrics)
+python3 -m drydock.cli architecture /path/to/project --markdown
 
 # External dependencies
-python analyzers/dependency_analyzer.py /path/to/project --json -o deps.json
+python3 -m drydock.cli dependencies /path/to/project -o deps.json
 
-# File structure overview
-python analyzers/structure_analyzer.py /path/to/project -o structure.md
+# File structure overview (markdown for readability)
+python3 -m drydock.cli structure /path/to/project --markdown
 
 # Platform detection
-python analyzers/platform_detector.py /path/to/project --json -o platforms.json
+python3 -m drydock.cli platforms /path/to/project -o platforms.json
 
 # Git history analysis (needs full clone, not --depth 1)
-python analyzers/git_analyzer.py /path/to/project --days 180 -o git.md
+python3 -m drydock.cli git /path/to/project --days 180
+
+# List all available commands
+python3 -m drydock.cli list
 ```
 
 ### Scaffolders
@@ -143,32 +161,38 @@ See `builders/README.md` for detailed documentation.
 
 ## Language Support
 
-| Language | codemap | interfaces | boundaries | dependencies |
-|----------|---------|------------|------------|-------------|
-| Python | Full AST | Full AST | imports | AST + stdlib |
-| JS/TS | Regex | Regex | imports | package.json |
-| Rust | Regex | Regex | use/mod | Cargo.toml |
-| Go | Regex | Regex | imports | go.mod |
-| C# | Regex | Partial | - | - |
-| Java | Regex | Partial | - | - |
+All analyzers work across all supported languages. Language backends use AST analysis for Python and regex for others.
+
+| Language | Extensions | Fidelity | Analysis |
+|----------|-----------|----------|---|
+| Python   | `.py`, `.pyi` | AST    | Full symbol extraction, import resolution, interfaces |
+| JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | Regex | Imports, exports, declarations |
+| TypeScript | `.ts`, `.tsx`, `.mts`, `.cts` | Regex | Imports, exports, type declarations |
+| Go       | `.go` | Regex | Imports, packages, public identifiers |
+| Rust     | `.rs` | Regex | Use/mod declarations, public APIs |
+| C#       | `.cs` | Regex | Using/namespace, public members |
+| Java     | `.java` | Regex | Import/package, public classes/interfaces |
+
+**Note:** AST backends see nested/conditional declarations. Regex backends work without additional dependencies.
 
 ## Workflow Integration
 
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         DRYDOCK WORKFLOW                                   │
-│                                                                            │
-│  INTAKE          ANALYSIS                EXTRACTION    ASSEMBLY    SHIP    │
-│                                                                            │
-│  git_intake ──▶ context_compiler ──▶ (AI agent decides) ──▶ Projects/ ──▶ │
-│                  ├── codemap              boundary_detector    scaffolder  │
-│                  ├── interface_extractor   guides the cuts      │          │
-│                  ├── boundary_detector                          ▼          │
-│                  ├── dependency_analyzer              oryx_builder         │
-│                  ├── platform_detector                containerd_builder   │
-│                  └── git_analyzer                              ▼          │
-│                                                          Ocean/           │
-└────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          DRYDOCK WORKFLOW                                   │
+│                                                                             │
+│  INTAKE      ANALYSIS            EXTRACTION       ASSEMBLY        SHIP     │
+│                                                                             │
+│  git_intake  context_compiler    extract          Projects/       oryx_    │
+│      ▼        ├── codemap        (plan & run)    scaffolder      builder   │
+│   (ready)    ├── interfaces                         │             ▼        │
+│              ├── boundaries                         ▼           Ocean/     │
+│              ├── dependencies    materializes  assembled         (fleet)   │
+│              ├── platform        standalone     w/ parts                    │
+│              └── git              packages                                  │
+│                                                                             │
+│                 (AI reviews)      (AI verifies)  (humans assemble)          │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Design Principles

@@ -22,7 +22,21 @@ ENV/
 # Testing
 .pytest_cache/
 .coverage
+coverage.xml
 htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# MkDocs build output
+site/
+
+# Deployment state written by the builders. Ocean/ tracks the fleet registry,
+# but a real deployment record is machine-specific and must not be committed --
+# a builder test run left an Ocean/test_project/ tree behind exactly once.
+Ocean/*/
+!Ocean/README.md
 
 # IDE
 .idea/

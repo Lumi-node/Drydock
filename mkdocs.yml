@@ -51,11 +51,16 @@ nav:
     - Context Compiler: tools/context-compiler.md
     - Code Map: tools/codemap.md
     - Boundary Detector: tools/boundary-detector.md
+    - Extract: tools/extract.md
     - Interface Extractor: tools/interface-extractor.md
+    - Architecture Analyzer: tools/architecture.md
     - Dependency Analyzer: tools/dependency-analyzer.md
     - Structure Analyzer: tools/structure-analyzer.md
     - Platform Detector: tools/platform-detector.md
     - Git Analyzer: tools/git-analyzer.md
+  - Development:
+    - Extending Drydock: extending.md
+    - Migration from 0.1: migration.md
   - API Reference:
     - Analyzers: reference/analyzers.md
     - Builders: reference/builders.md

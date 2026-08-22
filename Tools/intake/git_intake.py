@@ -33,6 +33,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
+from datetime import timezone
 
 # Drydock paths
 DRYDOCK_ROOT = Path(__file__).parent.parent.parent
@@ -45,8 +46,11 @@ def extract_project_name(source: str) -> str:
     """Extract project name from URL or path."""
     # Handle Git URLs
     if source.startswith(('http://', 'https://', 'git@')):
-        # Remove .git suffix
-        name = source.rstrip('/').rstrip('.git').split('/')[-1]
+        # Remove trailing slashes and .git suffix, then extract last path component
+        url = source.rstrip('/')
+        path_part = url.split('/')[-1]
+        # Remove .git suffix if present (use removesuffix for correct behavior)
+        name = path_part.removesuffix('.git')
         return name
 
     # Handle local paths
@@ -253,7 +257,7 @@ def run_analyzers(project_path: Path, analysis_path: Path) -> None:
         print(f"  Running {analyzer}...")
 
         result = subprocess.run(
-            ["python3", str(analyzer_path), str(project_path), "-o", str(output_path)],
+            [sys.executable, str(analyzer_path), str(project_path), "-o", str(output_path)],
             capture_output=True,
             text=True
         )
@@ -262,6 +266,39 @@ def run_analyzers(project_path: Path, analysis_path: Path) -> None:
             print(f"    → {output_file}")
         else:
             print(f"    → Failed: {result.stderr[:100]}")
+
+
+def validate_project_name(project_name: str, intake_dir: Path) -> tuple[bool, str]:
+    """
+    Validate that the project name is safe before any filesystem operations.
+
+    Returns:
+        (is_valid, error_message)
+    """
+    # Check for empty name
+    if not project_name or not project_name.strip():
+        return False, "Project name cannot be empty"
+
+    # Check for path traversal attempts
+    if project_name in ('.', '..') or '/' in project_name or '\\' in project_name:
+        return False, f"Invalid project name: '{project_name}' (contains path separators or is . or ..)"
+
+    # Resolve the target path and ensure it's a strict child of INTAKE_DIR
+    target_path = intake_dir / project_name
+    try:
+        target_resolved = target_path.resolve()
+        intake_resolved = intake_dir.resolve()
+
+        # Ensure target is strictly under INTAKE_DIR
+        if not str(target_resolved).startswith(str(intake_resolved) + '/'):
+            # Also check if they're the same (which is also bad)
+            if target_resolved == intake_resolved:
+                return False, f"Project name would target the intake directory itself: {intake_resolved}"
+            return False, f"Project name '{project_name}' resolves outside of INTAKE_DIR"
+    except Exception as e:
+        return False, f"Failed to validate project name path: {e}"
+
+    return True, ""
 
 
 def main():
@@ -323,6 +360,19 @@ Examples:
 
     # Determine project name
     project_name = args.name or extract_project_name(args.source)
+
+    # For local paths like . or /, resolve them first to get the actual directory name
+    if not args.name and not args.source.startswith(('http://', 'https://', 'git@')):
+        local_path = Path(args.source).resolve()
+        if local_path.name:
+            project_name = local_path.name
+
+    # Validate project name BEFORE any filesystem operations
+    is_valid, error_msg = validate_project_name(project_name, INTAKE_DIR)
+    if not is_valid:
+        print(f"Error: {error_msg}")
+        return 1
+
     target_path = INTAKE_DIR / project_name
 
     print(f"\n{'='*60}")
@@ -333,6 +383,9 @@ Examples:
     if target_path.exists():
         if args.force:
             print(f"Removing existing intake: {target_path}")
+            # Belt-and-braces check: ensure target is still under INTAKE_DIR
+            assert target_path.resolve().parent == INTAKE_DIR.resolve(), \
+                f"Safety check failed: target {target_path} is not a direct child of {INTAKE_DIR}"
             if target_path.is_symlink():
                 target_path.unlink()
             else:

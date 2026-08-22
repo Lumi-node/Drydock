@@ -1,41 +1,61 @@
 # Installation
 
-Drydock is pure Python (stdlib only). No package manager needed for the core tools.
+Drydock is a pure Python package with zero external dependencies for the core analyzers.
 
-## Clone the Repo
-
-```bash
-git clone https://github.com/lumi-node/Drydock.git
-cd Drydock
-```
-
-That's it. All analyzers work immediately:
+## Core Installation
 
 ```bash
-python Tools/analyzers/codemap.py --help
+pip install -e .
 ```
 
-## For MCP Server (optional)
-
-If you want to use Drydock from an AI assistant (Claude Code, Cursor, VS Code):
+This installs the `drydock` command with all analyzers:
 
 ```bash
-pip install mcp
+drydock --help
+drydock list
 ```
 
-Then see [MCP Setup](mcp-setup.md).
+## Optional Extras
+
+| Extra | For | Install |
+|-------|-----|---------|
+| `mcp` | MCP server (use from Claude Code, Cursor, VS Code) | `pip install -e ".[mcp]"` |
+| `dev` | Development (pytest, coverage) | `pip install -e ".[dev]"` |
+| `docs` | Documentation (mkdocs, material theme) | `pip install -e ".[docs]"` |
+
+Install multiple extras:
+```bash
+pip install -e ".[mcp,dev,docs]"
+```
 
 ## Requirements
 
-- **Python 3.10+**
-- **git** (for `git_intake.py` and `git_analyzer.py`)
+- **Python 3.10+** (3.10, 3.11, 3.12, 3.13 supported)
+- **git** (for `drydock git` analyzer)
 - **Docker** (only for `oryx_builder.py`, optional)
 
 ## Verify Installation
 
 ```bash
-# Run the code map against Drydock itself
-python Tools/analyzers/codemap.py . --markdown
+# List all available analyzers
+drydock list
 
-# Should output a complete map of the Drydock codebase
+# Show supported languages
+drydock languages
+
+# Run the code map against Drydock itself
+drydock codemap . --markdown | head -50
+
+# Full context on any project
+drydock context . -o context.json
+
+# Should output a complete analysis of the codebase
+```
+
+## Backward Compatibility
+
+The old CLI paths still work with a deprecation notice:
+```bash
+python Tools/analyzers/codemap.py .
+# (deprecation: use 'drydock codemap' instead)
 ```
