@@ -61,6 +61,11 @@ Then just ask your AI assistant: *"Analyze the boundaries of this project"* — 
 | `drydock_structure` | "How big and deep is this codebase?" |
 | `drydock_platforms` | "What tech stack / runtimes are used?" |
 | `drydock_git` | "What files are hot? What's been extracted before?" |
+| `drydock_catalog_ingest` | Ingest a repository into your component library |
+| `drydock_catalog_list` | List repositories in your catalog |
+| `drydock_catalog_components` | List extracted and detected components |
+| `drydock_catalog_facts` | Get architectural facts from ingested repos |
+| `drydock_catalog_search` | Full-text search across your catalog |
 
 All tools also work standalone from the CLI — see [Tools/README.md](Tools/README.md).
 
@@ -86,6 +91,11 @@ python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
 
 # Human-readable markdown
 python3 -m drydock.cli codemap /path/to/project --markdown
+
+# Build a persistent library of ingested projects
+python3 -m drydock.cli catalog ingest /path/to/project --store
+python3 -m drydock.cli catalog search "Parser"
+python3 -m drydock.cli catalog diagram repo_id --kind layers --markdown
 
 # See all tools
 python3 -m drydock.cli list

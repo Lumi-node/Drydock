@@ -71,6 +71,11 @@ pip install -e ".[mcp]"
 | `drydock_structure` | File counts, types, sizes, depth |
 | `drydock_platforms` | Detect runtimes (Node, Python, Rust, Go, .NET) |
 | `drydock_git` | Analyze git history for extraction stability and risk |
+| `drydock_catalog_ingest` | Ingest a repository into your component library |
+| `drydock_catalog_list` | List repositories in your catalog |
+| `drydock_catalog_components` | List extracted and detected components |
+| `drydock_catalog_facts` | Get architectural facts from ingested repos |
+| `drydock_catalog_search` | Full-text search across your catalog |
 
 ## Quick Reference
 
@@ -101,8 +106,9 @@ to fully understand a project. Use this first, then drill into specifics.
 | `structure` | "How big/deep is this?" | JSON |
 | `platforms` | "What platforms/runtimes?" | JSON |
 | `git` | "What's stable/volatile?" | JSON |
+| `catalog` | Build and search your library of ingested projects | JSON/Markdown |
 
-Add `--markdown` or `-m` to any command for human-readable output. Extract defaults to plan-only (no writes) unless you provide `-o`.
+Add `--markdown` or `-m` to any command for human-readable output. Extract defaults to plan-only (no writes) unless you provide `-o`. Catalog commands use `drydock catalog <subcommand>`.
 
 ### Usage Patterns
 
@@ -145,6 +151,12 @@ python3 -m drydock.cli platforms /path/to/project -o platforms.json
 
 # Git history analysis (needs full clone, not --depth 1)
 python3 -m drydock.cli git /path/to/project --days 180
+
+# Build your library: ingest and search across projects
+python3 -m drydock.cli catalog ingest /path/to/project --store
+python3 -m drydock.cli catalog list
+python3 -m drydock.cli catalog search "Parser" --kind capability
+python3 -m drydock.cli catalog diagram repo_id --kind layers --markdown
 
 # List all available commands
 python3 -m drydock.cli list

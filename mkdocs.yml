@@ -47,9 +47,11 @@ nav:
     - Concepts: getting-started/concepts.md
   - Concepts:
     - Plugin Seams: concepts/seams.md
+    - Diagrams: concepts/diagrams.md
   - Tools:
     - Overview: tools/index.md
     - MCP Server: tools/mcp-server.md
+    - Catalog: tools/catalog.md
     - Context Compiler: tools/context-compiler.md
     - Code Map: tools/codemap.md
     - Boundary Detector: tools/boundary-detector.md

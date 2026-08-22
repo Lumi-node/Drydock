@@ -2,6 +2,16 @@
 
 The headline feature of Drydock 0.2 is the plugin system. Extend Drydock by implementing the `Analyzer` and `LanguageParser` protocols — the same contracts the built-in tools use.
 
+## Building Tools on the Catalog
+
+The `Catalog` class is the shared API for building TUIs, GUIs, and automation layers on top of Drydock. Rather than accessing the SQLite database directly, queries return plain dataclasses that are:
+
+- **Serializable** — Convert to JSON for transmission over MCP, REST, or sockets
+- **Detachable** — Results can be held in memory, passed between processes, or stored without a database connection
+- **Testable** — No database setup needed for unit tests
+
+A GUI, TUI, or web service can instantiate a `Catalog`, perform queries, and hand results to UI rendering logic without coupling to SQLite or worrying about connection management.
+
 ## Writing a Custom Analyzer
 
 An analyzer declares its options once, as data. The CLI turns that declaration into argparse flags and the MCP server turns it into a typed tool signature. Nothing is written twice, so they cannot drift.
