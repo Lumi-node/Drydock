@@ -125,6 +125,101 @@ def _tool_doc(analyzer: Analyzer) -> str:
     return "\n".join(lines)
 
 
+def _run_extract(project_path: str, cluster: int = -1, dir: str = "", files: str = "",
+                  component: str = "", output: str = "", closure: bool = True,
+                  dry_run: bool = True, include_tests: bool = True,
+                  max_files: int = 0) -> str:
+    """Execute extraction and return results as JSON.
+
+    By default (dry_run=True), plans only without writing files. Pass dry_run=False
+    and an output path to materialize the extraction.
+    """
+    from .extract import (
+        plan_extraction,
+        select_by_cluster,
+        select_by_dir,
+        select_by_files,
+    )
+    from .extract.engine import execute_plan, ExtractionError
+    from .extract.rewriters import rewriter_for
+
+    root = Path(project_path).expanduser()
+    if not root.exists():
+        return dumps({"error": f"project path not found: {project_path}"})
+    if not root.is_dir():
+        return dumps({"error": f"not a directory: {project_path}"})
+
+    try:
+        # Validate exactly one selection
+        selections = [
+            (cluster != -1, "cluster", cluster),
+            (bool(dir), "dir", dir),
+            (bool(files), "files", files),
+        ]
+        active = [s for s in selections if s[0]]
+        if len(active) != 1:
+            return dumps({
+                "error": "exactly one selection required (cluster, dir, or files)"
+            })
+
+        # Build context
+        ctx = AnalysisContext(
+            root,
+            policy=WalkPolicy(
+                include_tests=include_tests,
+                max_files=int(max_files) if max_files else None,
+            ),
+        )
+
+        # Select files
+        selection_type, _, selection_arg = active[0]
+        if selection_type == "cluster":
+            selected = select_by_cluster(ctx, cluster)
+        elif selection_type == "dir":
+            selected = select_by_dir(ctx, dir)
+        else:  # files
+            selected = select_by_files(ctx, files.split(","))
+
+        if not selected:
+            return dumps({"error": f"no files matched selection ({selection_type})"})
+
+        # Plan the extraction
+        plan = plan_extraction(
+            ctx,
+            selected,
+            component=component or "",
+            closure=closure,
+            include_tests=include_tests,
+        )
+
+        # Plan-only mode (dry_run=True)
+        if dry_run or not output:
+            return dumps(plan)
+
+        # Execute mode
+        out_path = Path(output).expanduser()
+        result = execute_plan(
+            plan,
+            out_path,
+            force=False,
+            allow_blocking=False,
+            rewriter_for=rewriter_for,
+        )
+
+        return dumps({
+            "plan": plan,
+            "result": result.summary(),
+        })
+
+    except ExtractionError as exc:
+        return dumps({"error": str(exc), "kind": "extraction_error"})
+    except Exception as exc:
+        return dumps({
+            "error": f"{type(exc).__name__}: {exc}",
+            "kind": "internal_error"
+        })
+
+
 def build_server(name: str = "drydock"):
     """Construct a FastMCP server exposing every registered analyzer."""
     try:
@@ -158,6 +253,17 @@ def build_server(name: str = "drydock"):
             name=f"drydock_{analyzer.name}",
             description=analyzer.summary,
         )
+
+    # Add hand-written extraction tool
+    server.add_tool(
+        _run_extract,
+        name="drydock_extract",
+        description=(
+            "Extract a component from a project as a standalone package. "
+            "By default returns a reviewable plan without writing files. "
+            "Requires exactly one selection: cluster, dir, or files."
+        ),
+    )
 
     return server
 

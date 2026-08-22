@@ -43,6 +43,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"drydock {__version__} — analyze, decompose and reconstruct codebases\n")
         print("Usage: drydock <analyzer> <project_path> [options]")
         print("       drydock <analyzer> --help")
+        print("       drydock extract <project_path> [selection] [options]")
+        print("       drydock extract --help")
         print("       drydock list | languages | mcp\n")
         _print_analyzers()
         print()
@@ -67,6 +69,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .mcp import serve
 
         return serve(rest)
+
+    if command == "extract":
+        from .extract.cli import main as extract_main
+
+        return extract_main(rest)
 
     analyzers = available()
     analyzer = analyzers.get(command)
