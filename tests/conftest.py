@@ -443,3 +443,126 @@ def parse_json_output(output: str) -> dict:
         return json.loads(output)
     except json.JSONDecodeError as e:
         pytest.fail(f"Output is not valid JSON: {e}\nOutput: {output[:500]}")
+
+
+# -- Test helpers for architecture analyzer tests --
+
+
+class ManualContext:
+    """Minimal test context for building graphs directly."""
+
+    def __init__(self) -> None:
+        self.files: dict = {}
+        self.imports_map: dict = {}
+        self.symbols_map: dict = {}
+        self.meta_data: dict = {"project": "test"}
+
+    def add_file(self, fid: str, lang: str = "python", role: str = "source") -> None:
+        from drydock.core.models import SourceFile
+        self.files[fid] = SourceFile(
+            id=fid,
+            path=Path(f"/test/{fid}"),
+            lang=lang,
+            role=role,
+        )
+
+    def add_import(
+        self, fid: str, target: str, scope: str = "module", raw: str = ""
+    ) -> None:
+        from drydock.core.models import ImportRef
+        if fid not in self.imports_map:
+            self.imports_map[fid] = []
+        self.imports_map[fid].append(
+            ImportRef(raw=raw or target, scope=scope, kind="absolute")  # type: ignore
+        )
+
+    def add_symbols(self, fid: str, classes=None) -> None:
+        from drydock.core.models import Symbols
+        self.symbols_map[fid] = Symbols(
+            classes=tuple(classes or []),
+            functions=(),
+            constants=(),
+            types=(),
+            exports=(),
+        )
+
+    def source_files(self) -> list:
+        return list(self.files.values())
+
+    def imports(self, sf) -> list:
+        return self.imports_map.get(sf.id, [])
+
+    def symbols(self, sf):
+        return self.symbols_map.get(sf.id)
+
+    def meta(self) -> dict:
+        return self.meta_data
+
+
+class SimpleModuleIndex:
+    """Minimal module index for resolving imports in tests."""
+
+    def __init__(self, ctx: "ManualContext") -> None:
+        self.ctx = ctx
+
+    def resolve(self, imp, from_file: str, lang: str):
+        """Resolve import to file(s) or mark as external/unresolved."""
+        target = imp.raw
+        # Try exact match first
+        if target in self.ctx.files:
+            return type('Result', (), {'targets': [target], 'external': False})()  # type: ignore
+
+        # Strip .py extension from target if present for comparison
+        target_key = target
+        if target.endswith('.py'):
+            target_key = target[:-3]
+
+        # Try Python-style module imports
+        for fid in self.ctx.files:
+            fid_key = fid[:-3] if fid.endswith('.py') else fid
+            # Try exact match on normalized name
+            if fid_key == target_key:
+                return type('Result', (), {'targets': [fid], 'external': False})()  # type: ignore
+            # Try relative imports
+            if fid.replace("/", ".") == target.replace(".", "/"):
+                return type('Result', (), {'targets': [fid], 'external': False})()  # type: ignore
+
+        # Mark as external if it looks like a standard library
+        if any(c in target for c in ['.', '/']):
+            return type('Result', (), {'targets': [], 'external': True})()  # type: ignore
+        # Otherwise unresolved
+        return type('Result', (), {'targets': [], 'external': False})()  # type: ignore
+
+
+class MockReporter:
+    """Minimal reporter mock for analyzer testing."""
+
+    def step(self, message: str) -> None:
+        pass
+
+    def warn(self, message: str) -> None:
+        pass
+
+    def error(self, message: str) -> None:
+        pass
+
+
+class MockAnalysisContext:
+    """Full mock context for testing build_graph."""
+
+    def __init__(self, ctx: "ManualContext") -> None:
+        self.index = SimpleModuleIndex(ctx)
+        self._ctx = ctx
+        self.reporter = MockReporter()
+
+    def source_files(self) -> list:
+        return self._ctx.source_files()
+
+    def imports(self, sf):
+        return self._ctx.imports(sf)
+
+    def symbols(self, sf):
+        return self._ctx.symbols(sf)
+
+    def meta(self) -> dict:
+        return self._ctx.meta()
