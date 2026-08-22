@@ -39,12 +39,21 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 
 # Drydock paths
+def utc_now_iso() -> str:
+    """Current UTC time as RFC 3339 with a trailing Z.
+
+    Exists because this string was hand-built at seven call sites and one of
+    them omitted the offset substitution, emitting a malformed
+    ``...+00:00Z`` (both an offset and a Z) into deployment records.
+    """
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
 DRYDOCK_ROOT = Path(__file__).parent.parent.parent
 RELEASE_DIR = DRYDOCK_ROOT / "Release"
 OCEAN_DIR = DRYDOCK_ROOT / "Ocean"
@@ -630,7 +639,7 @@ def build_project(
         f"Duration: {duration:.1f}s\n"
         f"Success: {success}\n"
         f"Method: {'buildkit' if check_buildkit() else 'ctr'}\n"
-        f"Timestamp: {datetime.utcnow().isoformat()}Z\n"
+        f"Timestamp: {utc_now_iso()}\n"
     )
     log_path.write_text(log_content)
 
@@ -736,17 +745,19 @@ def release_project(
         version = f"v{version}"
 
     release_path = RELEASE_DIR / project_name
+    # Build into a staging directory first to avoid losing the previous release if build fails
+    staging_path = RELEASE_DIR / f".{project_name}-{version}.staging"
 
     print(f"\n{'='*60}")
     print(f"RELEASING {project_name} {version} (containerd)")
     print(f"{'='*60}\n")
 
-    # Clean previous release
-    if release_path.exists():
-        print(f"Cleaning previous release: {release_path}")
-        shutil.rmtree(release_path)
+    # Clean staging directory if it exists
+    if staging_path.exists():
+        print(f"Cleaning staging directory: {staging_path}")
+        shutil.rmtree(staging_path)
 
-    release_path.mkdir(parents=True)
+    staging_path.mkdir(parents=True)
 
     # Build image
     print("\n[1/4] Building with containerd...")
@@ -756,6 +767,9 @@ def release_project(
     )
 
     if not build_result.success:
+        # Clean up staging directory on failure, leave previous release untouched
+        if staging_path.exists():
+            shutil.rmtree(staging_path)
         return ReleaseResult(
             success=False,
             project_name=project_name,
@@ -765,9 +779,9 @@ def release_project(
             error="Build failed"
         )
 
-    # Export image as OCI archive for portability
+    # Export image as OCI archive for portability (to staging)
     print("\n[2/4] Exporting OCI archive...")
-    archive_path = release_path / f"{project_name}-{version}.tar"
+    archive_path = staging_path / f"{project_name}-{version}.tar"
     export_image(build_result.image_ref, archive_path)
 
     # Generate manifest
@@ -776,7 +790,7 @@ def release_project(
         "release": {
             "project": project_name,
             "version": version,
-            "date": datetime.utcnow().isoformat() + "Z",
+            "date": utc_now_iso(),
             "build_id": datetime.now().strftime("%Y%m%d-%H%M%S"),
             "builder": "containerd",
         },
@@ -796,9 +810,9 @@ def release_project(
             "containerd_namespace": CONTAINERD_NAMESPACE,
         },
     }
-    write_toml(release_path / "drydock-manifest.toml", manifest)
+    write_toml(staging_path / "drydock-manifest.toml", manifest)
 
-    # Generate release notes
+    # Generate release notes (in staging)
     print("\n[4/4] Generating release notes...")
     notes = f"""# Release Notes: {project_name} {version}
 
@@ -845,7 +859,34 @@ ssh target-host 'sudo ctr -n drydock images import /tmp/{archive_path.name}'
 
 *Built with Drydock containerd_builder.py*
 """
-    (release_path / "release-notes.md").write_text(notes)
+    (staging_path / "release-notes.md").write_text(notes)
+
+    # Atomically swap staging into place
+    # 1. If old release exists, move it aside
+    # 2. Move staging into place
+    # 3. Delete old release (best-effort)
+    old_release_backup = None
+    if release_path.exists():
+        old_release_backup = RELEASE_DIR / f".{project_name}.old"
+        if old_release_backup.exists():
+            shutil.rmtree(old_release_backup)
+        release_path.rename(old_release_backup)
+
+    try:
+        staging_path.rename(release_path)
+        # Delete old backup on success
+        if old_release_backup and old_release_backup.exists():
+            shutil.rmtree(old_release_backup)
+    except Exception as e:
+        # If swap failed, try to restore from backup
+        if old_release_backup and old_release_backup.exists():
+            if release_path.exists():
+                shutil.rmtree(release_path)
+            old_release_backup.rename(release_path)
+        # Clean up staging
+        if staging_path.exists():
+            shutil.rmtree(staging_path)
+        raise e
 
     print(f"\n{'='*60}")
     print(f"RELEASE STAGED: {release_path}")
@@ -961,14 +1002,32 @@ def update_ocean(
     history_dir.mkdir(exist_ok=True)
 
     # Archive current to history
+    # IMPORTANT: Always archive before deleting to prevent data loss
     if current_dir.exists():
         version_file = current_dir / "version.txt"
+        archive_path = None
+
+        # Try to get version from version.txt for a proper archive slot
         if version_file.exists():
             old_version = version_file.read_text().strip()
-            old_history = history_dir / old_version
-            if not old_history.exists():
-                print(f"  Archiving {old_version} to history/")
-                shutil.copytree(current_dir, old_history)
+            if old_version:
+                archive_path = history_dir / old_version
+
+        # If version.txt is missing/empty, use a fallback slot
+        if not archive_path:
+            build_id = manifest.get('release', {}).get('build_id', datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S'))
+            archive_path = history_dir / f"unversioned-{build_id}"
+
+        # Archive the current deployment
+        if not archive_path.exists():
+            print(f"  Archiving current to {archive_path.name}/")
+            try:
+                shutil.copytree(current_dir, archive_path)
+            except Exception as e:
+                print(f"  ERROR: Failed to archive current deployment: {e}")
+                raise RuntimeError(f"Failed to archive current deployment, aborting to prevent data loss: {e}")
+
+        # Only delete after successful archive
         shutil.rmtree(current_dir)
 
     current_dir.mkdir()
@@ -978,7 +1037,7 @@ def update_ocean(
     (current_dir / "version.txt").write_text(version)
     (current_dir / "builder.txt").write_text("containerd")
     (current_dir / "deployed.txt").write_text(
-        f"timestamp: {datetime.utcnow().isoformat()}Z\n"
+        f"timestamp: {utc_now_iso()}\n"
         f"build_id: {manifest.get('release', {}).get('build_id', 'unknown')}\n"
         f"platform: {manifest.get('build', {}).get('platform', 'unknown')}\n"
         f"builder: containerd\n"
@@ -1063,7 +1122,7 @@ def rollback(ocean_path: Path, target_version: str) -> bool:
     # Update rollback metadata
     deployed_path = current_dir / "deployed.txt"
     content = deployed_path.read_text() if deployed_path.exists() else ""
-    content += f"\nrollback_timestamp: {datetime.utcnow().isoformat()}Z"
+    content += f"\nrollback_timestamp: {utc_now_iso()}"
     content += f"\nrolled_back_from: {current_version}"
     deployed_path.write_text(content)
 
