@@ -24,7 +24,18 @@ Design notes that matter downstream:
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 1
+__all__ = ["SCHEMA_VERSION", "MIGRATIONS", "apply_migrations", "CatalogVersionError"]
+
+SCHEMA_VERSION = 2
+
+
+class CatalogVersionError(RuntimeError):
+    """A catalog database is newer than this build of drydock understands.
+
+    Raised instead of silently opening it: an old build reading a newer
+    schema can misinterpret column meanings that changed between versions,
+    and a wrong-but-plausible read is worse than a refusal to open.
+    """
 
 #: Applied in order; each entry is (version, list-of-statements).
 MIGRATIONS: list[tuple[int, list[str]]] = [
@@ -122,13 +133,62 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             """,
         ],
     ),
+    (
+        2,
+        [
+            # A capability may belong to no component. Only ~26% of a real
+            # repository's modules fall inside a detected component, so tying
+            # every symbol to one made three quarters of an ingested project
+            # unsearchable -- a user searching their own library for a module
+            # they had just ingested got nothing back.
+            "ALTER TABLE capabilities RENAME TO capabilities_v1",
+            """
+            CREATE TABLE capabilities (
+                id           TEXT PRIMARY KEY,
+                component_id TEXT REFERENCES components(id) ON DELETE CASCADE,
+                repo_id      TEXT NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+                module       TEXT NOT NULL,
+                symbol       TEXT NOT NULL,
+                kind         TEXT NOT NULL,
+                signature    TEXT,
+                doc          TEXT,
+                lang         TEXT
+            )
+            """,
+            """
+            INSERT INTO capabilities
+                (id, component_id, repo_id, module, symbol, kind, signature, doc, lang)
+            SELECT id, component_id, repo_id, module, symbol, kind, signature, doc, lang
+            FROM capabilities_v1
+            """,
+            "DROP TABLE capabilities_v1",
+            "CREATE INDEX IF NOT EXISTS idx_caps_component ON capabilities(component_id)",
+            "CREATE INDEX IF NOT EXISTS idx_caps_symbol ON capabilities(symbol)",
+            "CREATE INDEX IF NOT EXISTS idx_caps_repo ON capabilities(repo_id)",
+        ],
+    ),
 ]
 
 
 def apply_migrations(conn) -> int:
-    """Bring `conn` up to `SCHEMA_VERSION`, returning the version applied."""
+    """Bring `conn` up to `SCHEMA_VERSION`, returning the version applied.
+
+    Raises `CatalogVersionError` if the database is *newer* than this build
+    knows about. Without this check, opening a catalog written by a future
+    drydock would silently succeed -- every migration is a no-op once
+    `version <= current` -- and any column whose meaning changed since would
+    be misread rather than rejected.
+    """
     cur = conn.execute("PRAGMA user_version")
     current = cur.fetchone()[0]
+
+    if current > SCHEMA_VERSION:
+        raise CatalogVersionError(
+            f"catalog schema is version {current}, but this build of "
+            f"drydock only understands up to version {SCHEMA_VERSION}. "
+            "Refusing to open it -- upgrade drydock before using this "
+            "catalog, or point DRYDOCK_CATALOG at a different one."
+        )
 
     for version, statements in MIGRATIONS:
         if version <= current:

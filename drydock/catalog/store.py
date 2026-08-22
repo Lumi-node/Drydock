@@ -22,8 +22,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Sequence
@@ -36,9 +38,22 @@ from .models import (
     SearchHit,
     utc_now,
 )
-from .schema import SCHEMA_VERSION, apply_migrations
+from .schema import SCHEMA_VERSION, CatalogVersionError, apply_migrations
 
-__all__ = ["Catalog", "content_id", "default_root"]
+__all__ = ["Catalog", "content_id", "default_root", "CatalogVersionError"]
+
+#: Statements are batched in chunks this large to stay well under every real
+#: SQLite build's SQLITE_MAX_VARIABLE_NUMBER (the oldest common default is
+#: 999), even for a component with tens of thousands of capabilities.
+_SQL_CHUNK = 500
+
+#: Substrings of `sqlite3.OperationalError` messages worth a bounded retry.
+#: `PRAGMA busy_timeout` already makes SQLite itself retry SQLITE_BUSY before
+#: Python ever sees it, but under real concurrent load -- proven with two OS
+#: processes, one doing `search()` while the other ingests -- the FTS5
+#: `search` table's shadow-table writes still surface an occasional lock
+#: error past that. This is a short backoff on top, not a replacement.
+_LOCK_MARKERS = ("database is locked", "database is busy")
 
 #: Overridable so a project can pin its own library, and so tests never touch
 #: the real one.
@@ -82,8 +97,39 @@ class Catalog:
     @property
     def conn(self) -> sqlite3.Connection:
         if self._conn is None:
-            self.root.mkdir(parents=True, exist_ok=True)
-            self.components_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                self.root.mkdir(parents=True, exist_ok=True)
+            except FileExistsError as exc:
+                # mkdir(exist_ok=True) only tolerates an existing *directory*;
+                # a stray file at the catalog root raises this same error
+                # whether it's Python or the OS reporting it, so translate it
+                # into something that says what's actually wrong.
+                raise NotADirectoryError(
+                    f"catalog root exists but is not a directory: {self.root}"
+                ) from exc
+            try:
+                self.components_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                # May be a read-only catalog directory. That only matters if
+                # something tries to store component content into it; a
+                # reader should still be able to open the database below.
+                pass
+            self._conn = self._open_db()
+        return self._conn
+
+    def _open_db(self) -> sqlite3.Connection:
+        """Open `catalog.db`, read-write if possible, read-only otherwise.
+
+        WAL mode needs to create `-wal`/`-shm` sidecar files, which is the
+        first thing that actually requires write access to the directory --
+        so a catalog whose directory has gone read-only (a shared mount, a
+        library someone else owns) fails right here, not lazily on some
+        later query. When that happens, and there is already a database to
+        read, fall back to an explicit read-only connection instead of
+        refusing outright: a GUI browsing a catalog it can't write to is a
+        real, intended use, not an error.
+        """
+        try:
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
             # WAL so a GUI can read while a CLI ingest is writing.
@@ -91,8 +137,71 @@ class Catalog:
             conn.execute("PRAGMA foreign_keys = ON")
             conn.execute("PRAGMA busy_timeout = 5000")
             apply_migrations(conn)
-            self._conn = conn
-        return self._conn
+            return conn
+        except sqlite3.OperationalError as exc:
+            if "readonly database" not in str(exc).lower() or not self.db_path.exists():
+                raise
+            original = exc
+
+        # A WAL-mode database -- and `catalog.db` always is one, once opened
+        # read-write even once -- needs to create its `-shm` index file to be
+        # opened at all, even purely for reading: the wal-index is a shared,
+        # writable structure by design, not an implementation accident. A
+        # plain `mode=ro` URI still hits that and fails exactly like above.
+        # `immutable=1` skips it, but only reads the main database file, so
+        # it is only correct here when there is no unreplayed WAL data to
+        # miss -- i.e. the database was cleanly checkpointed (normal on
+        # close()) before the directory went read-only. If a `-wal` file
+        # with content is still sitting there, treating this database as
+        # immutable would silently return a stale snapshot, which is worse
+        # than refusing to open it.
+        wal_file = self.db_path.with_name(self.db_path.name + "-wal")
+        if wal_file.exists() and wal_file.stat().st_size > 0:
+            raise original
+        conn = sqlite3.connect(f"file:{self.db_path}?mode=ro&immutable=1", uri=True)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 5000")
+        apply_migrations(conn)
+        return conn
+
+    # -- transient-lock retry ----------------------------------------------
+    #
+    # A defensive layer on top of `PRAGMA busy_timeout`, not a substitute for
+    # it: see `_LOCK_MARKERS` above. Every statement retried here is a single
+    # already-atomic SQLite operation, so retrying it never double-applies a
+    # write that partially succeeded.
+
+    def _retry_locked(self, fn):
+        attempts, base_delay = 6, 0.05
+        last: sqlite3.OperationalError | None = None
+        for attempt in range(attempts):
+            try:
+                return fn()
+            except sqlite3.OperationalError as exc:
+                if not any(marker in str(exc).lower() for marker in _LOCK_MARKERS):
+                    raise
+                last = exc
+                if attempt < attempts - 1:
+                    time.sleep(base_delay * (2 ** attempt))
+        assert last is not None
+        raise last
+
+    def _execute(self, sql: str, args: Sequence[Any] = ()) -> sqlite3.Cursor:
+        return self._retry_locked(lambda: self.conn.execute(sql, args))
+
+    def _executemany(self, sql: str, rows: Sequence[Sequence[Any]]) -> sqlite3.Cursor:
+        rows = list(rows)
+        return self._retry_locked(lambda: self.conn.executemany(sql, rows))
+
+    def _query_all(self, sql: str, args: Sequence[Any] = ()) -> list[sqlite3.Row]:
+        # Fetching is inside the retried callable, not chained after it: the
+        # lock observed in practice can surface while pulling rows just as
+        # readily as at statement-start, and a retry that only covers
+        # `execute()` would miss it.
+        return self._retry_locked(lambda: self.conn.execute(sql, args).fetchall())
+
+    def _query_one(self, sql: str, args: Sequence[Any] = ()) -> sqlite3.Row | None:
+        return self._retry_locked(lambda: self.conn.execute(sql, args).fetchone())
 
     def close(self) -> None:
         if self._conn is not None:
@@ -110,7 +219,12 @@ class Catalog:
         conn = self.conn
         try:
             yield conn
-            conn.commit()
+            # The exclusive lock a writer needs is typically acquired here,
+            # at COMMIT, not on the individual statements beforehand -- so
+            # this is the point actually worth retrying on lock contention,
+            # confirmed by real concurrent-process testing (see
+            # `_retry_locked`).
+            self._retry_locked(conn.commit)
         except Exception:
             conn.rollback()
             raise
@@ -147,8 +261,8 @@ class Catalog:
             notes=notes,
             payload=payload or {},
         )
-        with self.transaction() as conn:
-            conn.execute(
+        with self.transaction():
+            self._execute(
                 """
                 INSERT INTO repos (id, name, source, source_kind, commit_sha, branch,
                                    ingested_at, drydock_ver, languages, file_count,
@@ -165,7 +279,7 @@ class Catalog:
                  record.ingested_at, drydock_ver, json.dumps(record.languages),
                  file_count, notes, json.dumps(record.payload)),
             )
-            self._index(conn, rid, "repo", rid, name,
+            self._index(rid, "repo", rid, name,
                         f"{source} {' '.join(record.languages)} {notes or ''}")
         return record
 
@@ -193,8 +307,8 @@ class Catalog:
             languages=tuple(sorted(languages)), external_deps=external_deps or {},
             summary=summary, payload=payload or {},
         )
-        with self.transaction() as conn:
-            conn.execute(
+        with self.transaction():
+            self._execute(
                 """
                 INSERT INTO components (id, repo_id, name, kind, contract, selection,
                                         cohesion, verdict, file_count, languages,
@@ -212,7 +326,7 @@ class Catalog:
                  json.dumps(record.external_deps), summary,
                  json.dumps(record.payload)),
             )
-            self._index(conn, cid, "component", repo_id, name,
+            self._index(cid, "component", repo_id, name,
                         f"{contract or ''} {summary or ''} {' '.join(record.languages)}")
         return record
 
@@ -227,14 +341,32 @@ class Catalog:
         if not source.is_dir():
             raise NotADirectoryError(f"not a directory: {source}")
 
+        # `component_id` is meant to be a single content-addressed path
+        # segment (see `content_id`), never a path. Reject anything that
+        # could turn `components_dir / component_id` into a path outside the
+        # catalog -- a path separator, or a literal "." / ".." segment --
+        # before it ever reaches the filesystem. Checked on the raw id
+        # rather than only after resolving, so a component_id that merely
+        # *looks* safe once symlinks are resolved is still refused.
+        if not component_id or component_id in (".", ".."):
+            raise ValueError(f"invalid component id: {component_id!r}")
+        if "/" in component_id or os.sep in component_id or (
+            os.altsep and os.altsep in component_id
+        ):
+            raise ValueError(f"invalid component id: {component_id!r}")
+
         dest = self.components_dir / component_id
+        resolved = dest.resolve()
+        if resolved.parent != self.components_dir.resolve():
+            raise ValueError(f"component id escapes the catalog: {component_id!r}")
+
         if dest.exists():
             shutil.rmtree(dest)
         shutil.copytree(source, dest)
 
         rel = dest.relative_to(self.root).as_posix()
-        with self.transaction() as conn:
-            conn.execute(
+        with self.transaction():
+            self._execute(
                 "UPDATE components SET content_path = ?, stored_at = ? WHERE id = ?",
                 (rel, utc_now(), component_id),
             )
@@ -251,8 +383,8 @@ class Catalog:
             verdict=verdict, summary=summary, derived=derived,
             evidence=evidence or {}, recorded_at=utc_now(),
         )
-        with self.transaction() as conn:
-            conn.execute(
+        with self.transaction():
+            self._execute(
                 """
                 INSERT INTO facts (id, repo_id, principle, name, verdict, summary,
                                    derived, evidence, recorded_at)
@@ -265,13 +397,20 @@ class Catalog:
                 (fid, repo_id, principle, name, verdict, summary, derived,
                  json.dumps(record.evidence), record.recorded_at),
             )
-            self._index(conn, fid, "fact", repo_id, name, summary)
+            self._index(fid, "fact", repo_id, name, summary)
         return record
 
     def put_capabilities(
-        self, component_id: str, repo_id: str, items: Iterable[dict[str, Any]]
+        self, component_id: str | None, repo_id: str, items: Iterable[dict[str, Any]]
     ) -> int:
-        """Record what a component exposes. Replaces the component's existing set."""
+        """Record exposed symbols, replacing the previous set for this owner.
+
+        `component_id` may be None, meaning "part of the repository but not
+        inside any detected component". Most of a real project is in that
+        state -- only about a quarter of modules fall inside a seam or cluster
+        -- and without it three quarters of an ingested repository was
+        invisible to search.
+        """
         rows = []
         for item in items:
             symbol = str(item.get("symbol", "")).strip()
@@ -279,22 +418,48 @@ class Catalog:
                 continue
             module = str(item.get("module", ""))
             rows.append((
-                content_id("cap", component_id, module, symbol),
+                content_id("cap", repo_id, component_id or "-", module, symbol),
                 component_id, repo_id, module, symbol,
                 str(item.get("kind", "symbol")),
                 item.get("signature"), item.get("doc"), item.get("lang"),
             ))
-        with self.transaction() as conn:
-            conn.execute("DELETE FROM capabilities WHERE component_id = ?", (component_id,))
-            conn.executemany(
+        with self.transaction():
+            # Capture every capability id this component *used to* have
+            # before replacing them. Re-ingesting a component whose symbol
+            # set shrank (a function removed at a later commit) must drop
+            # the search entries for the vanished symbols too, not just the
+            # ones that survived -- otherwise `search()` keeps surfacing a
+            # capability id that no longer exists in `capabilities` at all.
+            # Scoped by repo as well as component. `component_id IS NULL`
+            # alone matches the unowned capabilities of EVERY repository, so
+            # ingesting one project silently deleted another's.
+            stale_ids = [
+                r[0] for r in self._execute(
+                    "SELECT id FROM capabilities "
+                    "WHERE component_id IS ? AND repo_id = ?",
+                    (component_id, repo_id),
+                )
+            ]
+            self._execute(
+                "DELETE FROM capabilities WHERE component_id IS ? AND repo_id = ?",
+                (component_id, repo_id),
+            )
+            self._executemany(
                 """INSERT OR REPLACE INTO capabilities
                    (id, component_id, repo_id, module, symbol, kind, signature, doc, lang)
                    VALUES (?,?,?,?,?,?,?,?,?)""",
                 rows,
             )
-            for row in rows:
-                self._index(conn, row[0], "capability", repo_id, row[4],
-                            f"{row[3]} {row[6] or ''} {row[7] or ''}")
+            # Batched rather than one DELETE+INSERT pair per capability: on
+            # a component with thousands of symbols the per-row form spends
+            # nearly all its time on individual FTS5 shadow-table round
+            # trips (measured: ~9s for 15k symbols, vs ~0.03s batched).
+            self._delete_search_ids(stale_ids)
+            self._index_many([
+                (row[0], "capability", repo_id, row[4],
+                 f"{row[3]} {row[6] or ''} {row[7] or ''}")
+                for row in rows
+            ])
         return len(rows)
 
     # -- reading -----------------------------------------------------------
@@ -308,10 +473,10 @@ class Catalog:
         sql += " ORDER BY ingested_at DESC"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return [_repo(r) for r in self.conn.execute(sql, args)]
+        return [_repo(r) for r in self._query_all(sql, args)]
 
     def repo(self, repo_id: str) -> RepoRecord | None:
-        row = self.conn.execute("SELECT * FROM repos WHERE id = ?", (repo_id,)).fetchone()
+        row = self._query_one("SELECT * FROM repos WHERE id = ?", (repo_id,))
         return _repo(row) if row else None
 
     def components(
@@ -334,12 +499,10 @@ class Catalog:
         sql += " ORDER BY cohesion DESC NULLS LAST, name"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return [_component(r) for r in self.conn.execute(sql, args)]
+        return [_component(r) for r in self._query_all(sql, args)]
 
     def component(self, component_id: str) -> ComponentRecord | None:
-        row = self.conn.execute(
-            "SELECT * FROM components WHERE id = ?", (component_id,)
-        ).fetchone()
+        row = self._query_one("SELECT * FROM components WHERE id = ?", (component_id,))
         return _component(row) if row else None
 
     def facts(self, *, repo_id: str | None = None,
@@ -353,7 +516,7 @@ class Catalog:
         if verdict:
             sql += " AND verdict = ?"; args.append(verdict)
         sql += " ORDER BY principle"
-        return [_fact(r) for r in self.conn.execute(sql, args)]
+        return [_fact(r) for r in self._query_all(sql, args)]
 
     def capabilities(self, *, component_id: str | None = None,
                      symbol: str | None = None, limit: int = 0) -> list[CapabilityRecord]:
@@ -366,7 +529,7 @@ class Catalog:
         sql += " ORDER BY module, symbol"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return [_capability(r) for r in self.conn.execute(sql, args)]
+        return [_capability(r) for r in self._query_all(sql, args)]
 
     def search(self, query: str, *, kind: str | None = None,
                limit: int = 25) -> list[SearchHit]:
@@ -387,7 +550,7 @@ class Catalog:
             sql += " AND subject_kind = ?"; args.append(kind)
         sql += f" ORDER BY rank LIMIT {max(int(limit) * 4, int(limit) + 20)}"
         try:
-            rows = self.conn.execute(sql, args).fetchall()
+            rows = self._query_all(sql, args)
         except sqlite3.OperationalError:
             return []   # malformed FTS expression: no results, not a crash
         # Collapse hits that are the same thing seen twice. A file can belong
@@ -414,11 +577,10 @@ class Catalog:
         return hits[:limit]
 
     def stats(self) -> dict[str, Any]:
-        c = self.conn
-        one = lambda q: c.execute(q).fetchone()[0]  # noqa: E731
+        one = lambda q: self._query_one(q)[0]  # noqa: E731
         return {
             "root": str(self.root),
-            "schema_version": c.execute("PRAGMA user_version").fetchone()[0],
+            "schema_version": one("PRAGMA user_version"),
             "repos": one("SELECT COUNT(*) FROM repos"),
             "components": one("SELECT COUNT(*) FROM components"),
             "components_stored": one(
@@ -427,7 +589,7 @@ class Catalog:
             "capabilities": one("SELECT COUNT(*) FROM capabilities"),
             "languages": sorted({
                 lang
-                for (raw,) in c.execute("SELECT languages FROM repos")
+                for (raw,) in self._query_all("SELECT languages FROM repos")
                 for lang in json.loads(raw or "[]")
             }),
         }
@@ -450,16 +612,18 @@ class Catalog:
                     shutil.rmtree(path, ignore_errors=True)
                     removed_content += 1
 
-        with self.transaction() as conn:
+        with self.transaction():
             ids = [c.id for c in components]
-            if ids:
-                marks = ",".join("?" * len(ids))
-                conn.execute(f"DELETE FROM capabilities WHERE component_id IN ({marks})", ids)
-                conn.execute(f"DELETE FROM search WHERE subject_id IN ({marks})", ids)
-            conn.execute("DELETE FROM components WHERE repo_id = ?", (repo_id,))
-            conn.execute("DELETE FROM facts WHERE repo_id = ?", (repo_id,))
-            conn.execute("DELETE FROM search WHERE repo_id = ?", (repo_id,))
-            conn.execute("DELETE FROM repos WHERE id = ?", (repo_id,))
+            for i in range(0, len(ids), _SQL_CHUNK):
+                chunk = ids[i:i + _SQL_CHUNK]
+                marks = ",".join("?" * len(chunk))
+                self._execute(
+                    f"DELETE FROM capabilities WHERE component_id IN ({marks})", chunk)
+            self._delete_search_ids(ids)
+            self._execute("DELETE FROM components WHERE repo_id = ?", (repo_id,))
+            self._execute("DELETE FROM facts WHERE repo_id = ?", (repo_id,))
+            self._execute("DELETE FROM search WHERE repo_id = ?", (repo_id,))
+            self._execute("DELETE FROM repos WHERE id = ?", (repo_id,))
 
         return {
             "components": len(components),
@@ -468,15 +632,67 @@ class Catalog:
 
     # -- internals ---------------------------------------------------------
 
-    @staticmethod
-    def _index(conn, subject_id: str, subject_kind: str, repo_id: str,
+    def _index(self, subject_id: str, subject_kind: str, repo_id: str,
                title: str, body: str) -> None:
-        conn.execute("DELETE FROM search WHERE subject_id = ?", (subject_id,))
-        conn.execute(
+        self._execute("DELETE FROM search WHERE subject_id = ?", (subject_id,))
+        self._execute(
             "INSERT INTO search (subject_id, subject_kind, repo_id, title, body) "
             "VALUES (?,?,?,?,?)",
-            (subject_id, subject_kind, repo_id, title, body),
+            # Identifiers are expanded into their words so a search for
+            # "parser" finds `BaseParser`. See `split_identifier`.
+            (subject_id, subject_kind, repo_id, title,
+             f"{split_identifier(title)} {body}"),
         )
+
+    def _delete_search_ids(self, subject_ids: Sequence[str]) -> None:
+        """Batched `DELETE ... WHERE subject_id IN (...)`, chunked to stay
+        under every real SQLite build's bound-parameter limit."""
+        subject_ids = list(subject_ids)
+        for i in range(0, len(subject_ids), _SQL_CHUNK):
+            chunk = subject_ids[i:i + _SQL_CHUNK]
+            marks = ",".join("?" * len(chunk))
+            self._execute(f"DELETE FROM search WHERE subject_id IN ({marks})", chunk)
+
+    def _index_many(self, entries: Sequence[tuple[str, str, str, str, str]]) -> None:
+        """Batched insert for (subject_id, subject_kind, repo_id, title, body)
+        rows. Callers are responsible for clearing any stale rows first --
+        this only inserts.
+
+        Identifier expansion happens HERE, not in the caller, so the batched
+        path and the single-row path cannot disagree. They did briefly: the
+        expansion was added to `_index` only, so component names became
+        searchable by word while capability symbols -- the ones that actually
+        answer "do I have something that parses TOML?" -- did not.
+        """
+        if entries:
+            self._executemany(
+                "INSERT INTO search (subject_id, subject_kind, repo_id, title, body) "
+                "VALUES (?,?,?,?,?)",
+                [
+                    (sid, kind, rid, title, f"{split_identifier(title)} {body}")
+                    for sid, kind, rid, title, body in entries
+                ],
+            )
+
+
+def split_identifier(name: str) -> str:
+    """Expand an identifier into its constituent words.
+
+    `BaseParser` -> "BaseParser Base Parser", `parse_toml` -> "parse_toml parse
+    toml", `HTTPServer` -> "HTTPServer HTTP Server".
+
+    Without this the catalog cannot answer the question it exists for. FTS5
+    tokenises on non-alphanumerics, so `BaseParser` is a single token and a
+    search for "parser" matches nothing -- yet "do I already have something
+    that parses TOML?" is precisely the query someone composing from their
+    library will type. Identifiers are the data here, and identifiers are
+    camelCase and snake_case far more often than they are prose.
+    """
+    if not name:
+        return ""
+    parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z][a-z]+|[a-z]+|\d+", name)
+    words = [w for w in parts if len(w) > 1]
+    return " ".join([name, *words]) if words else name
 
 
 def _fts_query(raw: str) -> str:

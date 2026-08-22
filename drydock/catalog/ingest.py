@@ -272,13 +272,19 @@ def _record_components(
         reporter.warn(f"dependency graph build failed: {exc}")
         return 0, 0
 
+    _covered_files: set[str] = set()
+
     # Find and record seams
     try:
         seams = find_seams(ctx, graph)
         for seam in seams:  # Already sorted by find_seams
             comp_record = catalog.put_component(
                 repo_id=repo_id,
-                name=Path(seam.contract).stem,
+                # Named after the package the contract lives in, not the file
+                # stem: nearly every contract file is called `base.py` or
+                # `types.go`, so stems collided and a catalog listing showed
+                # several components all called "base".
+                name=_seam_name(seam.contract),
                 kind="seam",
                 contract=seam.contract,
                 cohesion=seam.cohesion,
@@ -290,6 +296,7 @@ def _record_components(
             comp_count += 1
 
             # Record capabilities for this component
+            _covered_files.update(seam.unit)
             caps = _extract_capabilities(ctx, seam.unit, repo_id)
             catalog.put_capabilities(comp_record.id, repo_id, caps)
             cap_count += len(caps)
@@ -314,11 +321,32 @@ def _record_components(
                 comp_count += 1
 
                 # Record capabilities for this component
+                _covered_files.update(file_ids)
                 caps = _extract_capabilities(ctx, file_ids, repo_id)
                 catalog.put_capabilities(comp_record.id, repo_id, caps)
                 cap_count += len(caps)
         except Exception as exc:
             reporter.warn(f"cluster detection failed: {exc}")
+
+    # Index the rest of the repository. Only about a quarter of a real
+    # project's modules fall inside a detected component, so without this a
+    # user who ingests a repository and searches for a module they know is in
+    # it gets nothing back -- which is the first thing anyone tries.
+    try:
+        covered = {fid for fid in _covered_files}
+        remaining = tuple(
+            sf.id for sf in ctx.source_files() if sf.id not in covered
+        )
+        if remaining:
+            caps = _extract_capabilities(ctx, remaining, repo_id)
+            catalog.put_capabilities(None, repo_id, caps)
+            cap_count += len(caps)
+            reporter.sub(
+                f"indexed {len(caps)} symbols from {len(remaining)} modules "
+                "outside any component"
+            )
+    except Exception as exc:
+        reporter.warn(f"repository-wide indexing failed: {exc}")
 
     return comp_count, cap_count
 
@@ -331,6 +359,24 @@ def _languages_in_files(ctx: AnalysisContext, file_ids: tuple[str, ...]) -> list
         if sf and sf.lang:
             langs.add(sf.lang)
     return sorted(langs)
+
+
+def _seam_name(contract: str) -> str:
+    """Name a seam after its package rather than its filename.
+
+    Contract modules are conventionally called `base.py`, `types.go` or
+    `interface.ts`, so naming a component after the file stem produced several
+    components called "base" in one repository and gave a reader nothing to
+    tell them apart.
+    """
+    parts = [p for p in contract.split("/")[:-1] if p]
+    stem = contract.split("/")[-1].rsplit(".", 1)[0]
+    if not parts:
+        return stem
+    if stem in ("base", "types", "interface", "interfaces", "protocol",
+                "contract", "abc", "api", "mod", "__init__"):
+        return parts[-1]
+    return f"{parts[-1]}.{stem}"
 
 
 def _extract_capabilities(
