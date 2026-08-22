@@ -57,37 +57,45 @@ Drydock analyzes codebases and produces structured intelligence that AI agents (
 
 ```bash
 # One command — understand an entire project
-python Tools/analyzers/context_compiler.py /path/to/project -o context.json
+drydock context /path/to/project -o context.json
 ```
 
 ```json
 {
   "summary": {
-    "total_source_files": 8,
+    "total_files": 8,
+    "files_in_graph": 8,
+    "resolved_edges": 5,
     "clusters_found": 1,
-    "bridge_files": 0
+    "bridge_files": 0,
+    "orphan_files": 0
   },
-  "extraction_suggestions": [
+  "clusters": [
     {
-      "name": "core",
-      "files": 6,
+      "id": 0,
+      "file_count": 6,
+      "files": ["src/core.py", "src/api.py", "src/db.py", "src/models.py", "src/auth.py", "src/utils.py"],
       "extraction_risk": "low",
-      "reason": "No external dependencies - clean extraction"
+      "extraction_reason": "No external dependencies or dependents"
     }
-  ]
+  ],
+  "meta": {"project": "my-project", "files_walked": 8, "truncated": false}
 }
 ```
 
 ## Language Support
 
-| Language | Code Map | Interfaces | Boundaries | Dependencies |
-|----------|----------|------------|------------|-------------|
-| Python   | Full AST | Full AST   | imports    | AST + stdlib |
-| JS/TS    | Regex    | Regex      | imports    | package.json |
-| Rust     | Regex    | Regex      | use/mod    | Cargo.toml   |
-| Go       | Regex    | Regex      | imports    | go.mod       |
-| C#       | Regex    | Partial    | —          | —            |
-| Java     | Regex    | Partial    | —          | —            |
+All analyzers work across all supported languages. Backends use AST for Python, regex for others.
+
+| Language | Extensions | Fidelity | Analysis |
+|----------|-----------|----------|---|
+| Python   | `.py`, `.pyi` | AST | Full symbol extraction, import resolution, interfaces |
+| JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | Regex | Imports, exports, declarations |
+| TypeScript | `.ts`, `.tsx`, `.mts`, `.cts` | Regex | Imports, exports, type declarations |
+| Go       | `.go` | Regex | Imports, packages, public identifiers |
+| Rust     | `.rs` | Regex | Use/mod declarations, public APIs |
+| C#       | `.cs` | Regex | Using/namespace, public members |
+| Java     | `.java` | Regex | Import/package, public classes/interfaces |
 
 ## Quick Links
 

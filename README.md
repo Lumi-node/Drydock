@@ -20,7 +20,7 @@
 Drydock ships as an **MCP server** — plug it into Claude Code, Cursor, VS Code, or any MCP-compatible assistant and use the analyzers as native tool calls.
 
 ```bash
-pip install mcp
+pip install -e ".[mcp]"
 ```
 
 **Claude Code** (`~/.claude/settings.json`):
@@ -29,16 +29,16 @@ pip install mcp
   "mcpServers": {
     "drydock": {
       "command": "python",
-      "args": ["/path/to/Drydock/Tools/mcp_server.py"]
+      "args": ["-m", "drydock.mcp"]
     }
   }
 }
 ```
 
-**VS Code** (`.vscode/mcp.json`):
+Or use the legacy path:
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "drydock": {
       "command": "python",
       "args": ["/path/to/Drydock/Tools/mcp_server.py"]
@@ -58,6 +58,7 @@ Then just ask your AI assistant: *"Analyze the boundaries of this project"* — 
 | `drydock_interfaces` | "What does each module expose?" |
 | `drydock_structure` | "How big and deep is this codebase?" |
 | `drydock_platforms` | "What tech stack / runtimes are used?" |
+| `drydock_git` | "What files are hot? What's been extracted before?" |
 
 All tools also work standalone from the CLI — see [Tools/README.md](Tools/README.md).
 
@@ -67,72 +68,101 @@ All tools also work standalone from the CLI — see [Tools/README.md](Tools/READ
 
 ```bash
 # One-shot: understand an entire project
-python Tools/analyzers/context_compiler.py /path/to/project --output context.json
+python3 -m drydock.cli context /path/to/project --output context.json
 
 # Just the boundary analysis (the killer feature)
-python Tools/analyzers/boundary_detector.py /path/to/project --output boundaries.json
+python3 -m drydock.cli boundaries /path/to/project --output boundaries.json
 
 # Human-readable markdown
-python Tools/analyzers/codemap.py /path/to/project --markdown
+python3 -m drydock.cli codemap /path/to/project --markdown
+
+# See all tools
+python3 -m drydock.cli list
 ```
 
 ### Example: Boundary Detection (JSON)
 
-Run `boundary_detector.py` on a project and instantly know if components can be safely extracted:
+Run `drydock boundaries` on a project and instantly know if components can be safely extracted:
 
 ```json
 {
   "summary": {
-    "total_source_files": 8,
-    "total_import_edges": 5,
+    "total_files": 8,
+    "files_in_graph": 8,
+    "resolved_edges": 5,
+    "unresolved_imports": 0,
+    "external_imports": 0,
+    "ambiguous_imports": 0,
     "clusters_found": 1,
     "bridge_files": 0,
-    "orphan_files": 8
+    "orphan_files": 0
   },
-  "extraction_suggestions": [
+  "clusters": [
     {
-      "cluster_id": 0,
-      "name": "core",
-      "files": 6,
+      "id": 0,
+      "file_count": 6,
+      "files": ["src/core.py", "src/api.py", "src/db.py", "src/models.py", "src/auth.py", "src/utils.py"],
+      "common_prefix": "src",
+      "internal_edges": 12,
+      "cohesion": 0.95,
+      "external_dep_count": 0,
+      "external_deps": [],
       "extraction_risk": "low",
-      "reason": "No external dependencies - clean extraction"
+      "extraction_reason": "No external dependencies or dependents"
     }
-  ]
+  ],
+  "bridges": {"total": 0, "top": []},
+  "orphans": [],
+  "meta": {"project": "my-project", "root": "/path/to/project", "files_walked": 8, "truncated": false, "include_tests": true, "elapsed_ms": 42}
 }
 ```
 
 ### Example: Code Map (Markdown)
 
-Run `codemap.py --markdown` to get a human-readable index of everything in a codebase:
+Run `drydock codemap --markdown` to get a human-readable index of everything in a codebase:
 
-```
+```markdown
 # Code Map: my-project
 
+`/path/to/project`
+
+8 files walked · 1/1 sections ok
+
 ## Summary
-Files: 8 | Languages: python (3,983 lines)
+
+| Metric | Value |
+|--------|-------|
+| Files | 5 |
+| Languages | python (1,250 lines) |
+
+## Entry Points
+
+- `src/main.py` (detected from filename)
 
 ## Source Files
-- boundary_detector.py (549 lines)
-    fn extract_python_imports, extract_js_imports, build_import_graph,
-    detect_clusters, find_bridge_files, detect_boundaries
-- codemap.py (758 lines)
-    fn classify_role, parse_python, parse_js_ts, parse_rust, parse_go,
-    scan_file, find_entry_points, generate_codemap
-- interface_extractor.py (646 lines)
-    fn extract_python_interface, extract_js_ts_interface,
-    extract_rust_interface, extract_go_interface
+
+- `src/core.py` (240 lines, python)
+  - `class CoreEngine`
+    - `def __init__(self, config: Dict) -> None`
+    - `def process(self, data: Any) -> Any`
+  - `class Logger`
 ```
 
 ### Language Support
 
-| Language | Code Map | Interfaces | Boundaries | Dependencies |
-|----------|----------|------------|------------|-------------|
-| Python | Full AST | Full AST | imports | AST + stdlib |
-| JS/TS | Regex | Regex | imports | package.json |
-| Rust | Regex | Regex | use/mod | Cargo.toml |
-| Go | Regex | Regex | imports | go.mod |
-| C# | Regex | Partial | — | — |
-| Java | Regex | Partial | — | — |
+All analyzers work across all supported languages. Language backends use AST analysis for Python and regex for others.
+
+| Language | Extensions | Fidelity | Analysis Scope |
+|----------|-----------|----------|---|
+| Python   | `.py`, `.pyi` | AST    | Full symbol extraction, import resolution, interfaces |
+| JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | Regex | Imports, exports, declarations |
+| TypeScript | `.ts`, `.tsx`, `.mts`, `.cts` | Regex | Imports, exports, type declarations |
+| Go       | `.go` | Regex | Imports, packages, public identifiers |
+| Rust     | `.rs` | Regex | Use/mod declarations, public APIs |
+| C#       | `.cs` | Regex | Using/namespace, public members |
+| Java     | `.java` | Regex | Import/package, public classes/interfaces |
+
+**Note:** AST backends see nested/conditional declarations and macro expansions. Regex backends cannot see these but work without additional dependencies. All languages detect component boundaries via import graphs.
 
 ---
 
@@ -189,24 +219,21 @@ Drydock/
 └── Ocean/              # Deployed fleet registry
 ```
 
-## Full Workflow (Intake → Ship)
+## Quick Workflow (Intake → Analyze → Extract)
 
 ```bash
-# 1. Intake — bring a project in for analysis
-python Tools/intake/git_intake.py https://github.com/microsoft/oryx --shallow --analyze
+# 1. Analyze — understand the architecture
+python3 -m drydock.cli context /path/to/project -o context.json
 
-# 2. Analyze — understand the architecture
-python Tools/analyzers/context_compiler.py Ship_Yard/_intake/oryx -o context.json
+# 2. Find clean extraction points
+python3 -m drydock.cli boundaries /path/to/project -o boundaries.json
 
-# 3. Find clean extraction points
-python Tools/analyzers/boundary_detector.py Ship_Yard/_intake/oryx -o boundaries.json
+# 3. Inspect interfaces and dependencies
+python3 -m drydock.cli interfaces /path/to/project --markdown
+python3 -m drydock.cli dependencies /path/to/project
 
-# 4. Scaffold a new project from extracted parts
-python Tools/scaffolders/project_scaffolder.py --name my-new-project
-
-# 5. Build, release, ship
-python Tools/builders/oryx_builder.py release Projects/my-new-project --version v1.0.0
-python Tools/builders/oryx_builder.py ship Release/my-new-project --registry ghcr.io/myorg
+# 4. Git history — which files are stable?
+python3 -m drydock.cli git /path/to/project --days 90
 ```
 
 ```

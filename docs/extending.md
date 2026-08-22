@@ -1,0 +1,311 @@
+# Extending Drydock
+
+The headline feature of Drydock 0.2 is the plugin system. Extend Drydock by implementing the `Analyzer` and `LanguageParser` protocols — the same contracts the built-in tools use.
+
+## Writing a Custom Analyzer
+
+An analyzer declares its options once, as data. The CLI turns that declaration into argparse flags and the MCP server turns it into a typed tool signature. Nothing is written twice, so they cannot drift.
+
+### Minimal Example
+
+```python
+from drydock.core.registry import Analyzer, AnalysisContext, Option
+
+class MyAnalyzer:
+    """Analyze something custom about the codebase."""
+
+    name = "my_analyzer"
+    summary = "One-line summary shown in drydock list"
+    description = """Full description for AI agents. Explains what this analyzer
+    does and when to use it."""
+
+    options = (
+        Option(
+            name="min_size",
+            type=int,
+            default=100,
+            help="Minimum file size in bytes to report",
+        ),
+        Option(
+            name="include_config",
+            type=bool,
+            default=False,
+            help="Include configuration files in analysis",
+        ),
+    )
+
+    def run(self, ctx: AnalysisContext, **opts) -> dict:
+        """Produce the analysis.
+
+        Args:
+            ctx: Shared analysis context (walks tree once, caches symbols)
+            **opts: User-supplied options (min_size=100, include_config=False, etc.)
+
+        Returns:
+            Dict containing analysis results. Will be serialized to JSON by default.
+        """
+        min_size = opts.get("min_size", 100)
+        include_config = opts.get("include_config", False)
+
+        results = []
+        for source_file in ctx.source_files():
+            if source_file.size >= min_size:
+                results.append({
+                    "path": str(source_file.id),
+                    "size": source_file.size,
+                    "lang": source_file.lang,
+                    "lines": source_file.line_count,
+                })
+
+        return {
+            "meta": ctx.meta(),
+            "files_analyzed": len(results),
+            "files": results,
+        }
+
+    def to_markdown(self, result: dict) -> str:
+        """Render results as human-readable markdown.
+
+        Args:
+            result: Dict returned by run()
+
+        Returns:
+            Markdown string. Every section of the JSON should appear.
+        """
+        lines = [
+            f"# Custom Analyzer Results\n",
+            f"Files analyzed: {result['files_analyzed']}\n",
+            "\n## Files\n",
+        ]
+        for file in result["files"]:
+            lines.append(
+                f"- `{file['path']}` ({file['size']} bytes, "
+                f"{file['lines']} lines, {file['lang']})\n"
+            )
+        return "".join(lines)
+```
+
+### Register the Analyzer
+
+In your `pyproject.toml`:
+
+```toml
+[project.entry-points."drydock.analyzers"]
+my_analyzer = "mypackage.analyzers:MyAnalyzer"
+```
+
+Install your package:
+
+```bash
+pip install -e .
+```
+
+Now it's available:
+
+```bash
+drydock list
+# ...
+# my_analyzer  One-line summary shown in drydock list
+
+drydock my_analyzer /path/to/project
+drydock my_analyzer /path/to/project --min-size 500
+drydock my_analyzer /path/to/project --include-config --markdown
+```
+
+It also appears in the MCP server:
+
+```bash
+# From Claude Code or any MCP-compatible assistant:
+# `drydock_my_analyzer` is now available as a native tool call
+```
+
+## Writing a Custom Language Backend
+
+A language backend answers three questions about one file:
+
+- `symbols(...)` — What is defined here?
+- `imports(...)` — What does it reference?
+- `interface(...)` — What does it expose?
+
+It does **not** decide where imports point — that is `ModuleIndex`'s job. Keeping the split means a new language integrates with all analyzers at once: register a parser and codemap, boundaries, dependencies, and interfaces all pick it up.
+
+### Minimal Example
+
+```python
+from drydock.langs.base import BaseParser
+from drydock.core.models import Symbols, ImportRef, Interface
+
+class MyLanguageParser(BaseParser):
+    name = "mylang"
+    extensions = (".ml", ".mli")  # Example: OCaml
+    fidelity = "regex"  # or "ast" if using a tree-sitter parser
+
+    def symbols(self, source: str, path: str) -> Symbols:
+        """Extract all definitions: classes, functions, constants, etc.
+
+        Args:
+            source: File contents as string
+            path: File path (for error messages)
+
+        Returns:
+            Symbols object containing all definitions and imports
+        """
+        # Example: parse with regex
+        import re
+        imports = []
+        functions = []
+        classes = []
+
+        # Find imports: open Foo
+        for match in re.finditer(r'open\s+(\w+)', source):
+            imports.append(ImportRef(
+                name=match.group(1),
+                lineno=source[:match.start()].count('\n') + 1,
+            ))
+
+        # Find functions: let foo = ...
+        for match in re.finditer(r'let\s+(\w+)\s*=', source):
+            functions.append({
+                "name": match.group(1),
+                "lineno": source[:match.start()].count('\n') + 1,
+            })
+
+        return Symbols(
+            imports=tuple(imports),
+            functions=functions,
+            classes=classes,
+            constants=[],
+            type_defs=[],
+            exports=[],
+        )
+
+    def imports(self, source: str, path: str) -> tuple[ImportRef, ...]:
+        """Extract only imports (names of things referenced).
+
+        Default implementation returns self.symbols().imports.
+        Override if your language has a different way to extract imports.
+        """
+        return self.symbols(source, path).imports
+
+    def interface(self, source: str, path: str) -> Interface:
+        """Extract public API surface of this file.
+
+        Default implementation returns public identifiers by naming convention.
+        Override if your language has explicit export syntax.
+        """
+        sym = self.symbols(source, path)
+        # By default, anything not prefixed with _ is public
+        return Interface.from_symbols(sym)
+```
+
+### Register the Language Backend
+
+In your `pyproject.toml`:
+
+```toml
+[project.entry-points."drydock.languages"]
+mylang = "mypackage.langs:MyLanguageParser"
+```
+
+Install:
+
+```bash
+pip install -e .
+```
+
+Now it's available in all analyzers:
+
+```bash
+drydock codemap /path/to/mylang/project
+# Automatically detects .ml and .mli files
+
+drydock languages
+# Shows your language with fidelity level
+```
+
+## The AnalysisContext
+
+Every analyzer receives an `AnalysisContext` — a shared, cached view of the project:
+
+```python
+def run(self, ctx: AnalysisContext, **opts) -> dict:
+    # Walk the tree once, files are cached
+    walk = ctx.walk  # WalkResult with all files
+
+    # Build module index once (resolves imports)
+    index = ctx.index  # ModuleIndex
+
+    # Get parsed symbols for a file (cached)
+    symbols = ctx.symbols(source_file)
+
+    # Get public interface (cached)
+    interface = ctx.interface(source_file)
+
+    # Get file imports (cached, via symbols)
+    imports = ctx.imports(source_file)
+
+    # Get just source files (not build artifacts)
+    sources = ctx.source_files()
+
+    # Metadata for your results
+    meta = ctx.meta()  # {"project": "...", "files_walked": N, ...}
+
+    # Report progress to the user
+    ctx.reporter.step("doing something")
+    ctx.reporter.sub("substep")
+    ctx.reporter.warn("something might be wrong")
+```
+
+## Best Practices
+
+1. **Options are data** — Declare them once in `options = (...)`. The CLI and MCP server read this, so they stay in sync.
+
+2. **Render complete markdown** — Your `to_markdown()` must include every section of the JSON. Pre-0.2 shipped an interfaces section that was silently dropped when rendering markdown.
+
+3. **Non-destructive** — Never modify the project. Your analyzer is a reporter, not an editor.
+
+4. **Cache-aware** — `ctx.symbols()`, `ctx.interface()`, and `ctx.source()` are cached per-run. If you call them multiple times on the same file, you're reading the cache.
+
+5. **Avoid side effects** — Keep your analyzer pure. Deterministic output makes it reproducible for CI/CD.
+
+6. **Compose with others** — Your analyzer runs alongside others. Don't assume you're the only one touching the tree.
+
+## Testing Your Analyzer
+
+```python
+import pytest
+from pathlib import Path
+from drydock.core.registry import AnalysisContext
+from mypackage.analyzers import MyAnalyzer
+
+def test_my_analyzer(tmp_path: Path):
+    # Create a minimal test project
+    test_file = tmp_path / "test.py"
+    test_file.write_text("def foo(): pass")
+
+    ctx = AnalysisContext(tmp_path)
+    analyzer = MyAnalyzer()
+    result = analyzer.run(ctx, min_size=0)
+
+    assert result["files_analyzed"] == 1
+    assert len(result["files"]) == 1
+    assert result["files"][0]["path"].endswith("test.py")
+
+def test_markdown_rendering():
+    analyzer = MyAnalyzer()
+    result = {
+        "meta": {"project": "test", "files_walked": 1},
+        "files_analyzed": 1,
+        "files": [
+            {"path": "foo.py", "size": 100, "lang": "python", "lines": 5}
+        ],
+    }
+    markdown = analyzer.to_markdown(result)
+    assert "foo.py" in markdown
+    assert "100 bytes" in markdown
+```
+
+## Examples
+
+- [Built-in analyzers](https://github.com/lumi-node/Drydock/tree/main/drydock/analyzers) — Reference implementations
+- [Built-in language backends](https://github.com/lumi-node/Drydock/tree/main/drydock/langs) — Python AST, regex examples

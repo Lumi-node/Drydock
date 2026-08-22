@@ -1,15 +1,26 @@
 # CLI Quick Start
 
-All Drydock tools work directly from the command line. No setup beyond cloning the repo.
+All Drydock tools work directly from the command line. Install first:
+
+```bash
+pip install -e .
+```
+
+Then use the `drydock` command:
+
+```bash
+drydock --help
+drydock list
+```
 
 ## The One-Shot Command
 
 ```bash
 # Compile full project context (runs ALL analyzers)
-python Tools/analyzers/context_compiler.py /path/to/project -o context.json
+drydock context /path/to/project -o context.json
 
 # Human-readable version
-python Tools/analyzers/context_compiler.py /path/to/project --markdown -o context.md
+drydock context /path/to/project --markdown -o context.md
 ```
 
 ## Individual Tools
@@ -17,7 +28,7 @@ python Tools/analyzers/context_compiler.py /path/to/project --markdown -o contex
 ### Boundary Detector (the killer feature)
 
 ```bash
-python Tools/analyzers/boundary_detector.py /path/to/project -o boundaries.json
+drydock boundaries /path/to/project -o boundaries.json
 ```
 
 Tells you exactly which clusters of files can be safely extracted, which files are bridges between components, and rates extraction risk.
@@ -25,60 +36,85 @@ Tells you exactly which clusters of files can be safely extracted, which files a
 ### Code Map
 
 ```bash
-python Tools/analyzers/codemap.py /path/to/project -o codemap.json
+drydock codemap /path/to/project -o codemap.json
 
 # Markdown for humans
-python Tools/analyzers/codemap.py /path/to/project --markdown
+drydock codemap /path/to/project --markdown
 ```
 
 ### Interface Extractor
 
 ```bash
-python Tools/analyzers/interface_extractor.py /path/to/project -o interfaces.json
+drydock interfaces /path/to/project -o interfaces.json
 ```
 
 ### Dependency Analyzer
 
 ```bash
-python Tools/analyzers/dependency_analyzer.py /path/to/project --json -o deps.json
+drydock dependencies /path/to/project -o deps.json
+
+# See in markdown format
+drydock dependencies /path/to/project --markdown
 ```
 
 ### Structure Analyzer
 
 ```bash
-python Tools/analyzers/structure_analyzer.py /path/to/project -o structure.md
+drydock structure /path/to/project -o structure.json
+
+# Markdown is more readable for structure
+drydock structure /path/to/project --markdown
 ```
 
 ### Platform Detector
 
 ```bash
-python Tools/analyzers/platform_detector.py /path/to/project --json -o platforms.json
+drydock platforms /path/to/project -o platforms.json
 ```
 
 ### Git Analyzer
 
 ```bash
 # Requires a full clone (not --depth 1)
-python Tools/analyzers/git_analyzer.py /path/to/project --days 180 -o git.md
+drydock git /path/to/project --days 180 -o git.json
+```
+
+## Common Options
+
+All analyzers accept these flags:
+
+```bash
+drydock <analyzer> <path> [options]
+
+# Output options
+--output, -o FILE         Write to FILE instead of stdout
+--markdown, -m            Render as Markdown (default: JSON)
+--compact, -c             Compact JSON, no indentation
+
+# Scope options
+--no-tests                Exclude test files from analysis
+--max-files N             Stop after N files (partial results flagged)
+--skip-dir NAME           Additional directory to skip (repeatable)
+--follow-symlinks         Follow symlinked directories
 ```
 
 ## Full Workflow
 
 ```bash
-# 1. Bring a project in
-python Tools/intake/git_intake.py https://github.com/org/repo --shallow --analyze
+# 1. Analyze a project
+drydock context /path/to/project -o context.json
 
-# 2. Analyze it
-python Tools/analyzers/context_compiler.py Ship_Yard/_intake/repo -o context.json
+# 2. Find extraction points
+drydock boundaries /path/to/project -o boundaries.json
 
-# 3. Find extraction points
-python Tools/analyzers/boundary_detector.py Ship_Yard/_intake/repo -o boundaries.json
+# 3. Inspect public interfaces
+drydock interfaces /path/to/project --markdown
 
-# 4. Scaffold a new project
-python Tools/scaffolders/project_scaffolder.py --name my-new-project
+# 4. Understand dependencies
+drydock dependencies /path/to/project -o deps.json
 
-# 5. Build and ship
-python Tools/builders/oryx_builder.py release Projects/my-new-project --version v1.0.0
+# 5. Check git history for stability
+drydock git /path/to/project --days 180
 ```
 
 ## Output Formats
