@@ -25,6 +25,7 @@ from . import (
     select_by_files,
 )
 from .engine import execute_plan
+from .planner import list_seams, select_by_seam
 from ..core.cli import EXIT_OK, EXIT_ERROR, EXIT_USAGE, add_common_arguments
 from ..core.output import Reporter, dumps, write_output
 from ..core.registry import AnalysisContext
@@ -68,6 +69,22 @@ def _build_parser() -> argparse.ArgumentParser:
         default="",
         metavar="FILE,...",
         help="Extract explicit comma-separated file list",
+    )
+    selection.add_argument(
+        "--seam",
+        default="",
+        metavar="CONTRACT",
+        help=(
+            "Extract a plugin seam: the module declaring a contract plus every "
+            "module implementing it. Consumers stay behind and keep depending "
+            "on the contract, which is what the plug point is for. "
+            "Use --list-seams to see the candidates"
+        ),
+    )
+    selection.add_argument(
+        "--list-seams",
+        action="store_true",
+        help="List contract-shaped cut points, best first, and exit",
     )
 
     # Extraction options
@@ -139,6 +156,12 @@ def _infer_component_name(selection_type: str, selection_arg: str) -> str:
             return parts[-1]
     elif selection_type == "cluster":
         return f"cluster-{selection_arg}"
+    elif selection_type == "seam":
+        # Name the component after the package the contract lives in, which is
+        # what the seam actually is -- `langs/base.py` -> `langs`.
+        parts = [p for p in selection_arg.strip("/").split("/")[:-1] if p]
+        if parts:
+            return parts[-1]
     # Fallback
     return "extracted"
 
@@ -153,17 +176,62 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # --- Validation ---
 
+    root = Path(args.project_path)
+    if not root.exists():
+        print(f"error: project path not found: {root}", file=sys.stderr)
+        return EXIT_USAGE
+    if not root.is_dir():
+        print(f"error: not a directory: {root}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.list_seams:
+        _p = WalkPolicy(
+            include_tests=args.include_tests,
+            max_files=args.max_files,
+            follow_symlinks=args.follow_symlinks,
+        )
+        _extra = getattr(args, "skip_dir", None)
+        if _extra:
+            _p = _p.with_extra_skips(_extra)
+        ctx = AnalysisContext(root, policy=_p, reporter=reporter)
+        seams = list_seams(ctx)
+        if args.markdown:
+            lines = [f"# Plugin seams: {ctx.root.name}", ""]
+            if not seams:
+                lines.append("No contract with two or more implementations.")
+            for s_ in seams:
+                lines += [
+                    f"## `{s_['contract']}` — {s_['verdict']} "
+                    f"(cohesion {s_['cohesion']})",
+                    "",
+                    f"{s_['implementer_count']} implementers, "
+                    f"{s_['escape_count']} escaping dependencies",
+                    "",
+                    "```",
+                    f"drydock extract {args.project_path} --seam {s_['contract']} -o OUT",
+                    "```",
+                    "",
+                ]
+            write_output("\n".join(lines), args.output, reporter)
+        else:
+            write_output(dumps({"seams": seams}), args.output, reporter)
+        return EXIT_OK
+
+
+
     # Exactly one selection required
     selections = [
         (args.cluster != -1, "cluster", args.cluster),
         (bool(args.dir), "dir", args.dir),
         (bool(args.files), "files", args.files),
+        (bool(args.seam), "seam", args.seam),
     ]
     active = [s for s in selections if s[0]]
 
     if len(active) == 0:
         print(
-            "error: no selection provided; use exactly one of --cluster, --dir, or --files",
+            "error: no selection provided; use exactly one of "
+            "--cluster, --dir, --files or --seam",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -179,14 +247,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     _, selection_type, selection_arg = active[0]
 
     # Validate project path
-    root = Path(args.project_path)
-    if not root.exists():
-        print(f"error: project path not found: {root}", file=sys.stderr)
-        return EXIT_USAGE
-    if not root.is_dir():
-        print(f"error: not a directory: {root}", file=sys.stderr)
-        return EXIT_USAGE
-
     # Validate and infer component name
     try:
         component = _validate_component_name(args.component)
@@ -216,6 +276,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             selected = select_by_cluster(ctx, int(selection_arg))
         elif selection_type == "dir":
             selected = select_by_dir(ctx, selection_arg)
+        elif selection_type == "seam":
+            selected = select_by_seam(ctx, selection_arg)
         else:  # files
             selected = select_by_files(ctx, selection_arg.split(","))
 

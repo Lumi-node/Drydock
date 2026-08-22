@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping
+from typing import Any, Iterable, Mapping
 
 from ..core.models import FileId, SourceFile
 from ..core.registry import AnalysisContext
@@ -117,6 +117,9 @@ class DependencyGraph:
     metrics: dict[FileId, ModuleMetrics] = field(default_factory=dict)
     unresolved: int = 0
     external: int = 0
+    _ctx: Any = None
+    """The AnalysisContext this graph came from. Seam detection needs the
+    symbol table; every other consumer can ignore it."""
 
     # -- structure ---------------------------------------------------------
 
@@ -246,6 +249,10 @@ def _canonical_cycle(cycle: list[FileId]) -> tuple[FileId, ...]:
 def build_graph(ctx: AnalysisContext) -> DependencyGraph:
     """Resolve every internal import and compute per-module metrics."""
     graph = DependencyGraph()
+    # Seam detection needs the symbol table to tell an implementer of a
+    # contract from a mere consumer of it, which the graph alone cannot say.
+    # Attached rather than passed so the Principle signature stays graph-only.
+    object.__setattr__(graph, "_ctx", ctx)
     index = ctx.index
 
     files = ctx.source_files()

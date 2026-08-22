@@ -28,7 +28,14 @@ from ..core.models import FileId, SourceFile
 from ..core.registry import AnalysisContext
 from .models import Breakage, ExtractionPlan, PlannedFile
 
-__all__ = ["plan_extraction", "select_by_cluster", "select_by_dir", "select_by_files"]
+__all__ = [
+    "plan_extraction",
+    "select_by_cluster",
+    "select_by_dir",
+    "select_by_files",
+    "select_by_seam",
+    "list_seams",
+]
 
 _INIT_NAMES = {"__init__.py"}
 
@@ -50,6 +57,31 @@ def select_by_dir(ctx: AnalysisContext, prefix: str) -> set[FileId]:
 def select_by_files(ctx: AnalysisContext, files: Iterable[str]) -> set[FileId]:
     known = {sf.id for sf in ctx.walk.files}
     return {f for f in (x.strip() for x in files) if f in known}
+
+
+def list_seams(ctx: AnalysisContext) -> list[dict]:
+    """Contract-shaped cut points, best first. See `drydock.arch.seams`."""
+    from ..arch.graph import build_graph
+    from ..arch.seams import find_seams
+
+    return [s.as_dict() for s in find_seams(ctx, build_graph(ctx))]
+
+
+def select_by_seam(ctx: AnalysisContext, contract: str) -> set[FileId]:
+    """The contract plus everything that implements it.
+
+    Consumers are deliberately excluded: they keep depending on the contract
+    from outside, which is exactly what a plug point is for. Including them
+    would drag half the codebase along and defeat the seam.
+    """
+    from ..arch.graph import build_graph
+    from ..arch.seams import find_seams
+
+    graph = build_graph(ctx)
+    for seam in find_seams(ctx, graph):
+        if seam.contract == contract or seam.contract.endswith("/" + contract.lstrip("/")):
+            return set(seam.unit)
+    return set()
 
 
 def select_by_cluster(ctx: AnalysisContext, cluster_id: int) -> set[FileId]:
