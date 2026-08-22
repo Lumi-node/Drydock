@@ -31,14 +31,14 @@ hide:
 
     [:octicons-arrow-right-24: Installation](getting-started/installation.md)
 
--   :material-graph:{ .lg .middle } **Boundary Detection**
+-   :material-graph:{ .lg .middle } **Extraction & Boundaries**
 
     ---
 
-    One command tells you exactly which components can be safely extracted
-    with zero dependency risk.
+    Detect safe extraction points and materialize components as standalone
+    packages with dependencies resolved and imports rewritten.
 
-    [:octicons-arrow-right-24: Boundary Detector](tools/boundary-detector.md)
+    [:octicons-arrow-right-24: Extract](tools/extract.md)
 
 -   :material-code-json:{ .lg .middle } **JSON-First Output**
 

@@ -14,11 +14,14 @@ Tools/
 ├── mcp_server.py       # MCP server (use analyzers from any AI assistant)
 ├── intake/             # Project intake tools
 ├── analyzers/          # Code analysis + AI context tools
-├── extractors/         # Component extraction tools (planned)
-├── scaffolders/        # Project scaffolding tools
-├── validators/         # Validation tools (planned)
 ├── builders/           # Build and ship tools (Oryx, containerd)
-└── shippers/           # Artifact shipping tools (planned)
+└── shippers/           # Artifact shipping tools
+
+drydock/
+├── extract/            # Component extraction (package extraction, import rewriting)
+├── analyzers/          # All analysis tools
+├── langs/              # Language-specific parsers (Python AST, JavaScript, Go, Rust, etc.)
+└── core/               # Shared models and utilities
 ```
 
 ## MCP Server (AI Assistant Integration)
@@ -61,6 +64,7 @@ pip install -e ".[mcp]"
 | `drydock_context` | One-shot full analysis (runs all analyzers) |
 | `drydock_codemap` | Map files, classes, functions, entry points |
 | `drydock_boundaries` | Find component clusters and extraction risks |
+| `drydock_extract` | Extract component as standalone package (plan-only by default) |
 | `drydock_dependencies` | Map external and internal dependencies |
 | `drydock_interfaces` | Extract public API surfaces |
 | `drydock_structure` | File counts, types, sizes, depth |
@@ -82,20 +86,21 @@ python3 -m drydock.cli context <project_path> --markdown --output context.md
 This runs ALL analyzers and compiles a single document an AI agent can consume
 to fully understand a project. Use this first, then drill into specifics.
 
-### All Analyzers
+### All Analyzers & Tools
 
-| Analyzer | What it answers | Default Output |
-|----------|----------------|---|
+| Tool | What it answers | Default Output |
+|------|----------------|---|
 | `context` | **Everything** (runs all analyzers) | JSON |
 | `codemap` | "What's in this codebase?" | JSON |
 | `interfaces` | "What does each module expose?" | JSON |
 | `boundaries` | "Where should I cut?" | JSON |
+| `extract` | "Create standalone package from selection" | JSON (plan), Files (execute) |
 | `dependencies` | "What depends on what?" | JSON |
 | `structure` | "How big/deep is this?" | JSON |
 | `platforms` | "What platforms/runtimes?" | JSON |
 | `git` | "What's stable/volatile?" | JSON |
 
-Add `--markdown` or `-m` to any command for human-readable output.
+Add `--markdown` or `-m` to any command for human-readable output. Extract defaults to plan-only (no writes) unless you provide `-o`.
 
 ### Usage Patterns
 
@@ -109,8 +114,14 @@ python3 -m drydock.cli codemap /path/to/project -o codemap.json
 # Just the public interfaces
 python3 -m drydock.cli interfaces /path/to/project -o interfaces.json
 
-# Where to extract components
+# Where to extract components (identify safe boundaries)
 python3 -m drydock.cli boundaries /path/to/project -o boundaries.json
+
+# Plan an extraction (preview what will happen)
+python3 -m drydock.cli extract /path/to/project --dir component_path --markdown
+
+# Execute extraction (create standalone package)
+python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
 
 # External dependencies
 python3 -m drydock.cli dependencies /path/to/project -o deps.json
@@ -162,20 +173,21 @@ All analyzers work across all supported languages. Language backends use AST ana
 ## Workflow Integration
 
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         DRYDOCK WORKFLOW                                   │
-│                                                                            │
-│  INTAKE          ANALYSIS                EXTRACTION    ASSEMBLY    SHIP    │
-│                                                                            │
-│  git_intake ──▶ context_compiler ──▶ (AI agent decides) ──▶ Projects/ ──▶ │
-│                  ├── codemap              boundary_detector    scaffolder  │
-│                  ├── interface_extractor   guides the cuts      │          │
-│                  ├── boundary_detector                          ▼          │
-│                  ├── dependency_analyzer              oryx_builder         │
-│                  ├── platform_detector                containerd_builder   │
-│                  └── git_analyzer                              ▼          │
-│                                                          Ocean/           │
-└────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          DRYDOCK WORKFLOW                                   │
+│                                                                             │
+│  INTAKE      ANALYSIS            EXTRACTION       ASSEMBLY        SHIP     │
+│                                                                             │
+│  git_intake  context_compiler    extract          Projects/       oryx_    │
+│      ▼        ├── codemap        (plan & run)    scaffolder      builder   │
+│   (ready)    ├── interfaces                         │             ▼        │
+│              ├── boundaries                         ▼           Ocean/     │
+│              ├── dependencies    materializes  assembled         (fleet)   │
+│              ├── platform        standalone     w/ parts                    │
+│              └── git              packages                                  │
+│                                                                             │
+│                 (AI reviews)      (AI verifies)  (humans assemble)          │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Design Principles

@@ -305,7 +305,110 @@ def test_markdown_rendering():
     assert "100 bytes" in markdown
 ```
 
+## Writing a Custom Import Rewriter
+
+When extracting components, imports must be repointed so the extracted copy resolves correctly. An import rewriter is a pure function that takes source text and a module mapping, and returns rewritten source.
+
+Rewriters are language-specific and designed to be conservative: when unsure, leave the import alone. This keeps extraction non-destructive.
+
+### Minimal Example
+
+```python
+from drydock.extract.rewriters.base import BaseRewriter
+
+class CustomLangRewriter(BaseRewriter):
+    language = "customlang"
+
+    def rewrite(
+        self, source: str, path: str, module_map: dict[str, str]
+    ) -> tuple[str, int]:
+        """Rewrite imports in one file.
+
+        Args:
+            source: File contents as string
+            path: File path (for logging/context)
+            module_map: Mapping of old_module -> new_module
+                       (e.g., {"drydock.langs": "langpack.langs"})
+
+        Returns:
+            Tuple of (rewritten_source, number_of_rewrites_made).
+            If no rewrites are made, return (source, 0).
+        """
+        import re
+
+        # Example: rewrite "import drydock.langs" to "import langpack.langs"
+        rewritten = source
+        count = 0
+
+        for old_module, new_module in module_map.items():
+            # Match "import old_module" or "from old_module"
+            pattern = rf'\b{re.escape(old_module)}\b'
+            new_source = re.sub(
+                pattern,
+                new_module,
+                rewritten,
+            )
+            count += len(re.findall(pattern, rewritten))
+            rewritten = new_source
+
+        return (rewritten, count)
+```
+
+### Register the Rewriter
+
+In your `pyproject.toml`:
+
+```toml
+[project.entry-points."drydock.rewriters"]
+customlang = "mypackage.rewriters:CustomLangRewriter"
+```
+
+Install and test:
+
+```bash
+pip install -e .
+
+# The rewriter is now used automatically during extraction
+python3 -m drydock.cli extract /path/to/project --dir component_path -o output
+```
+
+### Best Practices
+
+1. **Conservative** — Prefer leaving imports alone over making a wrong rewrite. Broken imports in the extracted copy are better than silent corruption.
+
+2. **Whole segments only** — Match dotted names segment-by-segment (`pkg.sub` not `pkgsub`), so rewrites don't accidentally match prefixes.
+
+3. **Longest-prefix-first** — If both `pkg` and `pkg.sub` map, prefer `pkg.sub`. The `BaseRewriter.longest_prefix_match()` helper does this.
+
+4. **Return accurate counts** — The count is reported in the extraction manifest and plan, so it must be correct.
+
+5. **Deterministic** — Same source + same mapping = same output, every time. No side effects or state.
+
+### Testing Your Rewriter
+
+```python
+def test_customlang_rewriter():
+    rewriter = CustomLangRewriter()
+
+    source = """
+    import drydock.langs
+    from drydock.core import models
+    """
+
+    module_map = {
+        "drydock.langs": "langpack.langs",
+        "drydock.core": "langpack.core",
+    }
+
+    rewritten, count = rewriter.rewrite(source, "test.customlang", module_map)
+
+    assert "langpack.langs" in rewritten
+    assert "langpack.core" in rewritten
+    assert count == 2
+```
+
 ## Examples
 
 - [Built-in analyzers](https://github.com/lumi-node/Drydock/tree/main/drydock/analyzers) — Reference implementations
 - [Built-in language backends](https://github.com/lumi-node/Drydock/tree/main/drydock/langs) — Python AST, regex examples
+- [Built-in import rewriters](https://github.com/lumi-node/Drydock/tree/main/drydock/extract/rewriters) — Python, JavaScript, Go, Rust

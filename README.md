@@ -54,6 +54,7 @@ Then just ask your AI assistant: *"Analyze the boundaries of this project"* — 
 | `drydock_context` | **Everything** — runs all analyzers in one shot |
 | `drydock_codemap` | "What files, classes, and functions are in here?" |
 | `drydock_boundaries` | "Where can I safely extract components?" |
+| `drydock_extract` | "Extract this component as a standalone package" (plan-only by default) |
 | `drydock_dependencies` | "What does this project depend on?" |
 | `drydock_interfaces` | "What does each module expose?" |
 | `drydock_structure` | "How big and deep is this codebase?" |
@@ -72,6 +73,12 @@ python3 -m drydock.cli context /path/to/project --output context.json
 
 # Just the boundary analysis (the killer feature)
 python3 -m drydock.cli boundaries /path/to/project --output boundaries.json
+
+# Plan an extraction (no writes; see what will happen)
+python3 -m drydock.cli extract /path/to/project --dir component_path --markdown
+
+# Execute the extraction (materialize the package)
+python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
 
 # Human-readable markdown
 python3 -m drydock.cli codemap /path/to/project --markdown
@@ -271,6 +278,8 @@ Projects/                   Release/                      Ocean/
 | `structure_analyzer.py` | Map project file structure |
 | `platform_detector.py` | Detect runtimes (Node, Python, Rust, Go, .NET) |
 | `git_analyzer.py` | Analyze git history for extraction insights |
+| **Extraction** | |
+| `extract` | Materialize components as standalone packages with dependencies resolved |
 | **Intake / Build / Ship** | |
 | `git_intake.py` | Bring projects into Drydock (clone + auto-analyze) |
 | `project_scaffolder.py` | Create new project structure |

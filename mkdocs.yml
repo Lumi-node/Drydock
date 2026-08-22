@@ -51,6 +51,7 @@ nav:
     - Context Compiler: tools/context-compiler.md
     - Code Map: tools/codemap.md
     - Boundary Detector: tools/boundary-detector.md
+    - Extract: tools/extract.md
     - Interface Extractor: tools/interface-extractor.md
     - Dependency Analyzer: tools/dependency-analyzer.md
     - Structure Analyzer: tools/structure-analyzer.md
