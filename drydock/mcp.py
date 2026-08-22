@@ -172,7 +172,11 @@ def _run_extract(project_path: str, cluster: int = -1, dir: str = "", files: str
         )
 
         # Select files
-        selection_type, _, selection_arg = active[0]
+        # active[0] is (is_set, name, value). Unpacking the flag into
+        # `selection_type` made every comparison below compare a bool to a
+        # string, so `--dir` silently fell through to the file-list branch and
+        # extraction over MCP never matched anything.
+        _flag, selection_type, selection_arg = active[0]
         if selection_type == "cluster":
             selected = select_by_cluster(ctx, cluster)
         elif selection_type == "dir":
