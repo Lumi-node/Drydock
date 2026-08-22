@@ -144,7 +144,7 @@ python3 -c "from mycomponent import MyClass; print(MyClass.__name__)"
 ## Example Workflow: Extracting Drydock's Language Parsers
 
 ```bash
-cd /mnt/24TB_HDD/Drydock
+cd /path/to/Drydock
 
 # 1. Plan extraction of the langs directory
 python3 -m drydock.cli extract . --dir drydock/langs --markdown
