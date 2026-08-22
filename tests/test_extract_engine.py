@@ -204,14 +204,14 @@ class TestBlockingBreakages:
 
         plan = plan_extraction(ctx, selected, component="pkg", closure=False)
 
-        # Should have blocking issues
-        if plan.blocking:
-            output = tmp_path / "output"
+        # Fixture must produce blocking issues
+        assert plan.blocking, "fixture must produce blocking issues"
+        output = tmp_path / "output"
 
-            with pytest.raises(ExtractionError) as exc_info:
-                execute_plan(plan, output, allow_blocking=False)
+        with pytest.raises(ExtractionError) as exc_info:
+            execute_plan(plan, output, allow_blocking=False)
 
-            assert "blocking" in str(exc_info.value).lower()
+        assert "blocking" in str(exc_info.value).lower()
 
     def test_allows_blocking_with_flag(
         self, simple_python_project: Path, tmp_path: Path
@@ -227,11 +227,12 @@ class TestBlockingBreakages:
 
         plan = plan_extraction(ctx, selected, component="pkg", closure=False)
 
-        if plan.blocking:
-            output = tmp_path / "output"
-            # Should not raise
-            result = execute_plan(plan, output, allow_blocking=True)
-            assert result.files_written > 0
+        # Fixture must produce blocking issues
+        assert plan.blocking, "fixture must produce blocking issues"
+        output = tmp_path / "output"
+        # Should not raise
+        result = execute_plan(plan, output, allow_blocking=True)
+        assert result.files_written > 0
 
 
 class TestUnsafeDestinations:
@@ -417,20 +418,20 @@ class TestPackagingGeneration:
 
         packaging = generate_packaging(plan)
 
-        if "pyproject.toml" in packaging:
-            content = packaging["pyproject.toml"]
-            parsed = tomllib.loads(content)
+        assert "pyproject.toml" in packaging, "fixture must generate pyproject.toml"
+        content = packaging["pyproject.toml"]
+        parsed = tomllib.loads(content)
 
-            # Must have the wheel packages declaration
-            assert "tool" in parsed, "Missing [tool] section"
-            assert "hatch" in parsed["tool"], "Missing [tool.hatch] section"
-            assert "build" in parsed["tool"]["hatch"], "Missing [tool.hatch.build] section"
-            assert "targets" in parsed["tool"]["hatch"]["build"], \
-                "Missing [tool.hatch.build.targets] section"
-            assert "wheel" in parsed["tool"]["hatch"]["build"]["targets"], \
-                "Missing [tool.hatch.build.targets.wheel] section"
-            assert "packages" in parsed["tool"]["hatch"]["build"]["targets"]["wheel"], \
-                "Missing packages in [tool.hatch.build.targets.wheel]"
+        # Must have the wheel packages declaration
+        assert "tool" in parsed, "Missing [tool] section"
+        assert "hatch" in parsed["tool"], "Missing [tool.hatch] section"
+        assert "build" in parsed["tool"]["hatch"], "Missing [tool.hatch.build] section"
+        assert "targets" in parsed["tool"]["hatch"]["build"], \
+            "Missing [tool.hatch.build.targets] section"
+        assert "wheel" in parsed["tool"]["hatch"]["build"]["targets"], \
+            "Missing [tool.hatch.build.targets.wheel] section"
+        assert "packages" in parsed["tool"]["hatch"]["build"]["targets"]["wheel"], \
+            "Missing packages in [tool.hatch.build.targets.wheel]"
 
     def test_cargo_toml_is_valid_toml(self, rust_project: Path) -> None:
         """Generated Cargo.toml is valid TOML."""
@@ -451,8 +452,9 @@ class TestPackagingGeneration:
     def test_no_packaging_overwrites_plan_files(self, tmp_path: Path) -> None:
         """Packaging never overwrites files the plan is already copying.
 
-        If pyproject.toml exists in the source and is in plan.files, then
-        generate_packaging should not create a new one.
+        When files are already explicitly copied in plan.files, packaging should
+        not generate conflicting content for them (though it may still include
+        them in the output package).
         """
         root = tmp_path / "no_overwrite"
         root.mkdir()
@@ -460,22 +462,35 @@ class TestPackagingGeneration:
         pkg = root / "pkg"
         pkg.mkdir()
         (pkg / "__init__.py").write_text("")
-        # Create a real pyproject.toml that will be discovered
-        (pkg / "pyproject.toml").write_text("[project]\nname = \"existing\"\n")
 
         ctx = AnalysisContext(root, policy=WalkPolicy())
         selected = {f.id for f in ctx.source_files()}
         plan = plan_extraction(ctx, selected, component="pkg", closure=True)
 
-        # Verify pyproject.toml is in the plan (copied from source)
-        has_existing_pyproject = any("pyproject.toml" in f.destination for f in plan.files)
+        # The property this test is named for: packaging must NOT generate a
+        # file the plan is already copying, or it would silently clobber the
+        # component's real build file. Asserting merely that some files were
+        # generated would pass against an implementation that overwrites.
+        baseline = generate_packaging(plan)
+        assert "pyproject.toml" in baseline, (
+            "a Python component should get a generated pyproject.toml"
+        )
 
-        packaging = generate_packaging(plan)
-
-        # If pyproject.toml was already in plan (copied), don't generate a new one
-        if has_existing_pyproject:
-            assert "pyproject.toml" not in packaging, \
-                "Should not generate pyproject.toml if it's already in the plan"
+        from drydock.extract.models import PlannedFile
+        plan.files.append(
+            PlannedFile(source="pyproject.toml",
+                        destination="pkg/pyproject.toml",
+                        reason="selected", lang=None)
+        )
+        plan.files.append(
+            PlannedFile(source="pyproject.toml",
+                        destination="pyproject.toml",
+                        reason="selected", lang=None)
+        )
+        guarded = generate_packaging(plan)
+        assert "pyproject.toml" not in guarded, (
+            "packaging overwrote a file the plan was already copying"
+        )
 
     def test_packaging_output_deterministic(self, simple_python_project: Path) -> None:
         """Same plan produces identical packaging output."""

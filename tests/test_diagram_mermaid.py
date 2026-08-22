@@ -380,10 +380,10 @@ def test_component_diagram_deterministic(simple_python_project):
     graph = build_graph(ctx)
 
     files = set(graph.modules) if graph.modules else set()
-    if files:
-        output1 = component_diagram(graph, files)
-        output2 = component_diagram(graph, files)
-        assert output1 == output2
+    assert files, "fixture must produce files in graph"
+    output1 = component_diagram(graph, files)
+    output2 = component_diagram(graph, files)
+    assert output1 == output2
 
 
 # =============================================================================
@@ -528,18 +528,18 @@ def test_seam_diagram_arrows_point_at_contract():
     from drydock.arch.seams import find_seams
     seams = find_seams(mock_ctx, graph)
 
-    if seams:
-        seam = seams[0]
-        output = seam_diagram(mock_ctx, graph, seam)
+    assert seams, "fixture must produce seams with contract pattern"
+    seam = seams[0]
+    output = seam_diagram(mock_ctx, graph, seam)
 
-        contract_id = _sanitize_id(seam.contract)
+    contract_id = _sanitize_id(seam.contract)
 
-        # Find arrows pointing to contract
-        edges = _extract_edges(output)
-        impl_edges = [e for e in edges if e[1] == contract_id]  # Target is contract
+    # Find arrows pointing to contract
+    edges = _extract_edges(output)
+    impl_edges = [e for e in edges if e[1] == contract_id]  # Target is contract
 
-        # Should have edges FROM implementers TO contract
-        assert len(impl_edges) > 0, "No edges point to the contract"
+    # Should have edges FROM implementers TO contract
+    assert len(impl_edges) > 0, "No edges point to the contract"
 
 
 def test_seam_diagram_no_fabricated_edges():
@@ -554,12 +554,13 @@ def test_seam_diagram_no_fabricated_edges():
         _MockClass("Handler", bases=[], is_abstract=True)
     ])
 
-    # Implementer
-    ctx.add_file("impl/impl1.py", lang="python")
-    ctx.add_symbols("impl/impl1.py", classes=[
-        _MockClass("Impl1", bases=["Handler"])
-    ])
-    ctx.add_import("impl/impl1.py", "proto/base.py")
+    # Multiple implementers (needed to create a seam)
+    for name in ["impl1", "impl2"]:
+        ctx.add_file(f"impl/{name}.py", lang="python")
+        ctx.add_symbols(f"impl/{name}.py", classes=[
+            _MockClass(f"{name.capitalize()}", bases=["Handler"])
+        ])
+        ctx.add_import(f"impl/{name}.py", "proto/base.py")
 
     # Escape (external dependency)
     ctx.add_file("util/helper.py", lang="python")
@@ -572,26 +573,26 @@ def test_seam_diagram_no_fabricated_edges():
     from drydock.arch.seams import find_seams
     seams = find_seams(mock_ctx, graph)
 
-    if seams:
-        seam = seams[0]
-        output = seam_diagram(mock_ctx, graph, seam, max_escape_edges=1000)
+    assert seams, "fixture must produce seams with multiple implementers"
+    seam = seams[0]
+    output = seam_diagram(mock_ctx, graph, seam, max_escape_edges=1000)
 
-        # Count escape edges in output
-        escape_edges = output.count("-.->")
+    # Count escape edges in output
+    escape_edges = output.count("-.->")
 
-        # Each edge must correspond to a real dependency
-        # The graph only has one edge to escape, so output should have at most 1
-        # (or mention "+N further" if it exceeded max)
-        if "further escaping" not in output:
-            # No truncation, so count should be exact
-            # Count real dependencies in the unit
-            real_escape_edges = sum(
-                1 for m in seam.unit
-                for t in graph.forward.get(m, ())
-                if t in seam.escapes
-            )
-            # The diagram should match or be less (if we had a cap)
-            assert escape_edges <= real_escape_edges + 1  # +1 for margin
+    # Each edge must correspond to a real dependency
+    # The graph only has one edge to escape, so output should have at most 1
+    # (or mention "+N further" if it exceeded max)
+    if "further escaping" not in output:
+        # No truncation, so count should be exact
+        # Count real dependencies in the unit
+        real_escape_edges = sum(
+            1 for m in seam.unit
+            for t in graph.forward.get(m, ())
+            if t in seam.escapes
+        )
+        # The diagram should match or be less (if we had a cap)
+        assert escape_edges <= real_escape_edges + 1  # +1 for margin
 
 
 # =============================================================================
@@ -612,9 +613,10 @@ def test_layer_diagram_states_truncation():
 
     output = layer_diagram(graph, max_nodes=10)
 
+    # Fixture must produce more modules than max_nodes
+    assert len(graph.modules) > 10, "fixture must produce >10 modules"
     # Should mention omission
-    if len(graph.modules) > 10:
-        assert "omitted" in output.lower() or "more" in output.lower()
+    assert "omitted" in output.lower() or "more" in output.lower()
 
 
 def test_package_diagram_states_truncation():
@@ -631,9 +633,10 @@ def test_package_diagram_states_truncation():
 
     output = package_diagram(graph, max_nodes=10)
 
-    # If truncated, should state it
-    if len(graph.modules) > 10:
-        assert "more" in output.lower()
+    # Fixture must produce more modules than max_nodes
+    assert len(graph.modules) > 10, "fixture must produce >10 modules"
+    # Should state it
+    assert "more" in output.lower()
 
 
 # =============================================================================

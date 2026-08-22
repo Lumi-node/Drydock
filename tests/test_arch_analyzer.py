@@ -161,11 +161,12 @@ def test_caveat_present_when_unresolved_imports() -> None:
     analyzer = ArchitectureAnalyzer()
     result = analyzer.run(mock_ctx)
 
+    # Assert the fixture produces unresolved imports as expected
+    assert result.get("graph", {}).get("unresolved_imports", 0) > 0, "fixture must produce unresolved imports"
     # If there are unresolved imports, caveat should be present
-    if result.get("graph", {}).get("unresolved_imports", 0) > 0:
-        assert "caveat" in result
-        assert isinstance(result["caveat"], str)
-        assert len(result["caveat"]) > 0
+    assert "caveat" in result
+    assert isinstance(result["caveat"], str)
+    assert len(result["caveat"]) > 0
 
 
 def test_caveat_absent_when_all_resolved() -> None:
@@ -179,9 +180,10 @@ def test_caveat_absent_when_all_resolved() -> None:
     analyzer = ArchitectureAnalyzer()
     result = analyzer.run(mock_ctx)
 
+    # Assert the fixture produces no unresolved imports as expected
+    assert result.get("graph", {}).get("unresolved_imports", 0) == 0, "fixture must have all imports resolved"
     # With all imports resolved, caveat should be absent
-    if result.get("graph", {}).get("unresolved_imports", 0) == 0:
-        assert "caveat" not in result
+    assert "caveat" not in result
 
 
 # -- Metrics option tests --
@@ -249,10 +251,13 @@ def test_only_option_filters_verdicts() -> None:
     analyzer = ArchitectureAnalyzer()
     result = analyzer.run(mock_ctx, only="holds")
 
+    # Fixture must produce at least one principle with a non-applicable verdict
+    principles = result.get("principles", [])
+    applicable_principles = [p for p in principles if p["verdict"] != "not_applicable"]
+    assert applicable_principles, "fixture must yield at least one non-applicable principle"
     # With only="holds", only holds verdicts should be reported
-    for principle in result.get("principles", []):
-        if principle["verdict"] != "not_applicable":
-            assert principle["verdict"] == "holds"
+    for principle in applicable_principles:
+        assert principle["verdict"] == "holds"
 
 
 # -- Exception handling in principle evaluation (behavior #13) --
@@ -358,8 +363,9 @@ def test_to_markdown_includes_caveat_when_present() -> None:
 
     markdown = analyzer.to_markdown(result)
 
-    if "caveat" in result:
-        assert "Caveat" in markdown or "caveat" in markdown.lower()
+    # Fixture must produce a caveat due to unresolved imports
+    assert "caveat" in result, "fixture must produce a caveat with unresolved imports"
+    assert "Caveat" in markdown or "caveat" in markdown.lower()
 
 
 def test_to_markdown_includes_metrics_table() -> None:
@@ -375,9 +381,10 @@ def test_to_markdown_includes_metrics_table() -> None:
 
     markdown = analyzer.to_markdown(result)
 
+    # Fixture must produce metrics due to include_metrics=True
+    assert "metrics" in result, "fixture must include metrics when requested"
     # Should include metrics table with markdown table syntax
-    if "metrics" in result:
-        assert "|" in markdown  # Markdown table uses pipes
+    assert "|" in markdown  # Markdown table uses pipes
 
 
 def test_to_markdown_includes_layers() -> None:
@@ -396,9 +403,11 @@ def test_to_markdown_includes_layers() -> None:
 
     markdown = analyzer.to_markdown(result)
 
+    # Fixture must have layers in metrics due to layered dependencies
+    assert "metrics" in result, "fixture must include metrics when requested"
+    assert result["metrics"].get("layers"), "fixture must produce layers with layered dependencies"
     # Should mention levels
-    if "metrics" in result and result["metrics"].get("layers"):
-        assert "level" in markdown.lower() or "L0" in markdown or "L1" in markdown
+    assert "level" in markdown.lower() or "L0" in markdown or "L1" in markdown
 
 
 def test_to_markdown_has_heading() -> None:

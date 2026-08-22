@@ -157,21 +157,58 @@ def test_list_seams_on_project_with_no_seams():
     assert seams == []
 
 
-def test_list_seams_ordered_best_first(seam_project_context):
-    """Verify list_seams returns best-first ordering."""
-    ctx = MockAnalysisContext(seam_project_context)
-    seams = list_seams(ctx)
+def test_list_seams_ordered_best_first():
+    """Seams come back best-first, by cohesion descending.
 
-    # Should be ordered by cohesion descending
-    if len(seams) > 1:
-        for i in range(len(seams) - 1):
-            assert seams[i]["cohesion"] >= seams[i + 1]["cohesion"]
+    Needs its own fixture: the shared one yields a single seam, and an ordering
+    assertion over one element checks nothing. Two seams are built here with
+    deliberately different cohesion -- one self-contained, one that reaches
+    outside its unit.
+    """
+    ctx = ManualContext()
 
+    # Seam A: contract + two implementers, nothing escapes -> cohesion 1.0
+    ctx.add_file("clean/base.py", lang="python")
+    ctx.add_symbols("clean/base.py", classes=[
+        _MockClass("CleanContract", bases=[], is_abstract=True),
+    ])
+    for name in ("one", "two"):
+        f = f"clean/{name}.py"
+        ctx.add_file(f, lang="python")
+        ctx.add_symbols(f, classes=[_MockClass(f"Clean{name.title()}",
+                                               bases=["CleanContract"])])
+        ctx.add_import(f, "clean/base.py")
 
-# =============================================================================
-# Test 3: CLI --seam and --list-seams validation
-# =============================================================================
+    # Seam B: contract + two implementers that each reach outside the unit
+    ctx.add_file("messy/base.py", lang="python")
+    ctx.add_symbols("messy/base.py", classes=[
+        _MockClass("MessyContract", bases=[], is_abstract=True),
+    ])
+    for extra in ("util/a.py", "util/b.py", "util/c.py"):
+        ctx.add_file(extra, lang="python")
+        ctx.add_symbols(extra, classes=[])
+    for name in ("one", "two"):
+        f = f"messy/{name}.py"
+        ctx.add_file(f, lang="python")
+        ctx.add_symbols(f, classes=[_MockClass(f"Messy{name.title()}",
+                                               bases=["MessyContract"])])
+        ctx.add_import(f, "messy/base.py")
+        for extra in ("util/a.py", "util/b.py", "util/c.py"):
+            ctx.add_import(f, extra)
 
+    seams = list_seams(MockAnalysisContext(ctx))
+
+    assert len(seams) >= 2, (
+        f"fixture must yield >=2 seams to test ordering, got "
+        f"{[s['contract'] for s in seams]}"
+    )
+    cohesions = [s["cohesion"] for s in seams]
+    assert cohesions == sorted(cohesions, reverse=True), (
+        f"seams not ordered best-first: {cohesions}"
+    )
+    assert cohesions[0] > cohesions[-1], (
+        "fixture must produce differing cohesion, or ordering is untested"
+    )
 
 def test_list_seams_cli_no_output_to_filesystem(tmp_path, seam_project_context):
     """Pin: --list-seams writes NOTHING, exits 0, filesystem unchanged."""
@@ -423,23 +460,24 @@ def test_extraction_plan_with_seam(tmp_path):
     # Select the seam
     selected = select_by_seam(ctx, "langs/base.py")
 
-    if selected:
-        # Plan the extraction
-        plan = plan_extraction(
-            ctx,
-            selected,
-            component="langs_extracted",
-            closure=True,
-        )
+    # Fixture must produce a seam
+    assert selected, "fixture must produce a seam with contract and implementers"
+    # Plan the extraction
+    plan = plan_extraction(
+        ctx,
+        selected,
+        component="langs_extracted",
+        closure=True,
+    )
 
-        # Verify the plan
-        assert plan.component == "langs_extracted"
-        assert len(plan.files) > 0
-        # Consumer should not be in the plan
-        selected_files = {f.source for f in plan.files if f.source}
-        assert "analyzer.py" not in selected_files or not any(
-            f.source == "analyzer.py" for f in plan.files
-        )
+    # Verify the plan
+    assert plan.component == "langs_extracted"
+    assert len(plan.files) > 0
+    # Consumer should not be in the plan
+    selected_files = {f.source for f in plan.files if f.source}
+    assert "analyzer.py" not in selected_files or not any(
+        f.source == "analyzer.py" for f in plan.files
+    )
 
 
 # =============================================================================

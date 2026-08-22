@@ -397,12 +397,13 @@ def test_ingest_records_capabilities(cat: Catalog, project_with_contracts: Path)
     """Pin: ingest records capabilities for detected components."""
     result = ingest(cat, project_with_contracts)
 
-    if result.components_recorded > 0:
-        # If components were found, capabilities should be recorded
-        assert result.capabilities_recorded >= 0
-        # At least try to get them
-        caps = cat.capabilities(limit=100)
-        # May be 0 or more
+    # Fixture has abstract types and implementations, must produce components
+    assert result.components_recorded > 0, "fixture with contracts must produce components"
+    # If components were found, capabilities should be recorded
+    assert result.capabilities_recorded >= 0
+    # At least try to get them
+    caps = cat.capabilities(limit=100)
+    # May be 0 or more
 
 
 # =============================================================================
@@ -422,16 +423,17 @@ def test_ingest_store_components_false_by_default(
 
 
 def test_ingest_store_components_true_stores_trees(
-    cat: Catalog, simple_git_project: Path
+    cat: Catalog, project_with_contracts: Path
 ):
     """Pin: store_components=True stores component source trees."""
-    result = ingest(cat, simple_git_project, store_components=True)
+    result = ingest(cat, project_with_contracts, store_components=True)
 
-    if result.components_recorded > 0:
-        comps = cat.components(repo_id=result.repo_id, stored_only=True)
-        # May store some components (depends on what was found)
-        assert result.components_stored >= 0
-        assert result.stored_component_ids is not None
+    # Fixture with contracts should produce components
+    assert result.components_recorded > 0, "fixture with contracts must produce components"
+    comps = cat.components(repo_id=result.repo_id, stored_only=True)
+    # May store some components (depends on what was found)
+    assert result.components_stored >= 0
+    assert result.stored_component_ids is not None
 
 
 # =============================================================================
