@@ -17,6 +17,7 @@ from .dependencies import DependenciesAnalyzer
 from .git_history import GitHistoryAnalyzer
 from .interfaces import InterfacesAnalyzer
 from .platforms import PlatformsAnalyzer
+from .security import SecurityAnalyzer
 from .structure import StructureAnalyzer
 
 for _analyzer in (
@@ -28,6 +29,7 @@ for _analyzer in (
     StructureAnalyzer(),
     PlatformsAnalyzer(),
     GitHistoryAnalyzer(),
+    SecurityAnalyzer(),
     ContextAnalyzer(),
 ):
     registry.register(_analyzer)
@@ -41,5 +43,6 @@ __all__ = [
     "GitHistoryAnalyzer",
     "InterfacesAnalyzer",
     "PlatformsAnalyzer",
+    "SecurityAnalyzer",
     "StructureAnalyzer",
 ]
