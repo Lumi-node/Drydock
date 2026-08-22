@@ -119,6 +119,187 @@ It also appears in the MCP server:
 # `drydock_my_analyzer` is now available as a native tool call
 ```
 
+## Writing a Custom Architectural Principle
+
+An architectural principle evaluates one aspect of the dependency graph. It answers a yes/no/partial question about a codebase by examining the import graph and symbol table.
+
+A principle is deterministic — given the same import graph, it always returns the same verdict with the same evidence. This is key: a verdict that cannot be verified is worse than no verdict.
+
+### The Finding Contract
+
+Every principle must return a `Finding` with **mandatory evidence**. A `Finding` without evidence is not a finding.
+
+```python
+@dataclass(frozen=True, slots=True)
+class Finding:
+    id: str                  # e.g. "my-principle"
+    name: str                # e.g. "My Principle"
+    verdict: Verdict         # "holds" | "violated" | "partial" | "not_applicable"
+    summary: str             # One sentence stating the fact
+    evidence: dict[str, Any] # The numbers and module lists it was computed from
+    violations: tuple[dict[str, Any], ...] = ()  # Concrete counterexamples
+    derived: Literal["deterministic", "heuristic"] = "deterministic"
+```
+
+### Minimal Example
+
+```python
+from dataclasses import dataclass
+from drydock.arch.graph import DependencyGraph
+from drydock.arch.principle import Finding, Principle, principles
+
+@dataclass
+class MyPrinciple:
+    """Measure something about the dependency graph."""
+    
+    id = "my-principle"
+    name = "My Principle"
+    question = "Do dependencies flow toward the center?"
+    
+    def evaluate(self, graph: DependencyGraph) -> Finding | None:
+        """Evaluate the principle.
+        
+        Args:
+            graph: The resolved dependency graph
+            
+        Returns:
+            A Finding with verdict and evidence, or None if not applicable
+        """
+        if not graph.edges:
+            return None
+        
+        # Compute something about the graph
+        violations = []
+        for module, metrics in graph.metrics.items():
+            if metrics.ce > 10:  # Example: modules with too many dependencies
+                violations.append({
+                    "module": module,
+                    "outbound_edges": metrics.ce
+                })
+        
+        return Finding(
+            id=self.id,
+            name=self.name,
+            verdict="holds" if not violations else "violated",
+            summary=f"{len(violations)} modules have excessive outbound coupling.",
+            evidence={
+                "modules_total": len(graph.modules),
+                "violation_count": len(violations),
+                "threshold": 10,
+            },
+            violations=tuple(violations[:10]),
+        )
+
+# Register the principle
+principles.register(MyPrinciple())
+```
+
+### Register the Principle
+
+In your `pyproject.toml`:
+
+```toml
+[project.entry-points."drydock.principles"]
+my_principle = "mypackage.arch:MyPrinciple"
+```
+
+Install:
+
+```bash
+pip install -e .
+```
+
+Now it appears in architecture analysis:
+
+```bash
+drydock architecture /path/to/project --markdown
+# ... includes your principle in the output
+
+drydock architecture /path/to/project | jq '.principles[] | select(.id == "my-principle")'
+```
+
+### Best Practices
+
+1. **Evidence is Mandatory** — Every Finding must carry the numbers and module lists it was computed from. If a reader cannot verify the verdict, the principle is not trustworthy.
+
+2. **One Question Only** — A principle answers one architectural question. Keep it focused.
+
+3. **Deterministic** — Same graph, same verdict, every time. No randomness, no thresholds that change.
+
+4. **Handle Edge Cases** — Return `not_applicable` if the codebase gives no signal (too small, no types, no imports, etc.).
+
+5. **Name Modules Concretely** — Evidence should include module names, not abstract counts. A reader learning from your principle should be able to inspect those modules.
+
+### Accessing the Graph
+
+The `DependencyGraph` gives you:
+
+```python
+graph.modules            # dict[FileId, SourceFile] — all files
+graph.edges              # list[Edge] — all import edges
+graph.load_time_edges()  # list[Edge] — only non-deferred imports
+graph.cycles()           # list[list[FileId]] — elementary cycles (load-time by default)
+graph.layers()           # dict[int, list[FileId]] — topological levels
+graph.metrics            # dict[FileId, ModuleMetrics] — per-module metrics
+graph.package_metrics()  # dict[str, ModuleMetrics] — aggregated to packages
+```
+
+Each `ModuleMetrics` includes:
+- `ca`: how many modules depend on this one (afferent coupling)
+- `ce`: how many modules this depends on (efferent coupling)
+- `instability`: Ce / (Ca + Ce), where 0 = stable, 1 = unstable
+- `abstractness`: (abstract types) / (all types)
+- `distance`: |A + I - 1|, distance from the main sequence
+- `depth`: topological depth over load-time edges
+
+### Testing Your Principle
+
+```python
+import pytest
+from drydock.arch.graph import DependencyGraph, Edge, ModuleMetrics
+from mypackage.arch import MyPrinciple
+
+def test_my_principle_holds():
+    # Build a minimal graph
+    graph = DependencyGraph()
+    graph.modules = {
+        "a.py": None,  # SourceFile, can be None for testing
+        "b.py": None,
+    }
+    graph.edges = [Edge("a.py", "b.py")]
+    graph.metrics = {
+        "a.py": ModuleMetrics("a.py", ca=0, ce=1, abstract_types=0, 
+                              concrete_types=1, depth=1),
+        "b.py": ModuleMetrics("b.py", ca=1, ce=0, abstract_types=1, 
+                              concrete_types=0, depth=0),
+    }
+    
+    principle = MyPrinciple()
+    finding = principle.evaluate(graph)
+    
+    assert finding is not None
+    assert finding.verdict == "holds"
+    assert "violation_count" in finding.evidence
+    assert finding.evidence["violation_count"] == 0
+
+def test_my_principle_violated():
+    # Build a graph where the principle is violated
+    graph = DependencyGraph()
+    graph.modules = {"a.py": None}
+    graph.edges = []
+    graph.metrics = {
+        "a.py": ModuleMetrics("a.py", ca=0, ce=15, abstract_types=0, 
+                              concrete_types=1, depth=0),
+    }
+    
+    principle = MyPrinciple()
+    finding = principle.evaluate(graph)
+    
+    assert finding.verdict == "violated"
+    assert finding.evidence["violation_count"] == 1
+    assert finding.violations[0]["module"] == "a.py"
+```
+
 ## Writing a Custom Language Backend
 
 A language backend answers three questions about one file:

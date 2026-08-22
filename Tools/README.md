@@ -65,6 +65,7 @@ pip install -e ".[mcp]"
 | `drydock_codemap` | Map files, classes, functions, entry points |
 | `drydock_boundaries` | Find component clusters and extraction risks |
 | `drydock_extract` | Extract component as standalone package (plan-only by default) |
+| `drydock_architecture` | Analyze architectural principles and design facts |
 | `drydock_dependencies` | Map external and internal dependencies |
 | `drydock_interfaces` | Extract public API surfaces |
 | `drydock_structure` | File counts, types, sizes, depth |
@@ -95,6 +96,7 @@ to fully understand a project. Use this first, then drill into specifics.
 | `interfaces` | "What does each module expose?" | JSON |
 | `boundaries` | "Where should I cut?" | JSON |
 | `extract` | "Create standalone package from selection" | JSON (plan), Files (execute) |
+| `architecture` | "What are the design principles?" | JSON |
 | `dependencies` | "What depends on what?" | JSON |
 | `structure` | "How big/deep is this?" | JSON |
 | `platforms` | "What platforms/runtimes?" | JSON |
@@ -122,6 +124,9 @@ python3 -m drydock.cli extract /path/to/project --dir component_path --markdown
 
 # Execute extraction (create standalone package)
 python3 -m drydock.cli extract /path/to/project --dir component_path -o /output
+
+# Architecture analysis (design principles and metrics)
+python3 -m drydock.cli architecture /path/to/project --markdown
 
 # External dependencies
 python3 -m drydock.cli dependencies /path/to/project -o deps.json

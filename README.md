@@ -55,6 +55,7 @@ Then just ask your AI assistant: *"Analyze the boundaries of this project"* — 
 | `drydock_codemap` | "What files, classes, and functions are in here?" |
 | `drydock_boundaries` | "Where can I safely extract components?" |
 | `drydock_extract` | "Extract this component as a standalone package" (plan-only by default) |
+| `drydock_architecture` | "What are the design principles and architectural properties?" |
 | `drydock_dependencies` | "What does this project depend on?" |
 | `drydock_interfaces` | "What does each module expose?" |
 | `drydock_structure` | "How big and deep is this codebase?" |
@@ -73,6 +74,9 @@ python3 -m drydock.cli context /path/to/project --output context.json
 
 # Just the boundary analysis (the killer feature)
 python3 -m drydock.cli boundaries /path/to/project --output boundaries.json
+
+# Architectural analysis (design principles, cycles, layering)
+python3 -m drydock.cli architecture /path/to/project --markdown
 
 # Plan an extraction (no writes; see what will happen)
 python3 -m drydock.cli extract /path/to/project --dir component_path --markdown
