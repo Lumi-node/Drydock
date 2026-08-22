@@ -3,8 +3,11 @@ name: Tests
 on:
   push:
     branches: [main]
+  # Every pull request, whatever its base. Filtering on `branches: [main]`
+  # meant a PR stacked on another branch got no CI at all, which is exactly
+  # when you most want it -- the stacked change is the one nobody has run.
   pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
