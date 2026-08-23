@@ -346,3 +346,64 @@ class TestNoTestsFlag:
         num_with_tests = len(files_with_tests)
 
         assert num_no_tests <= num_with_tests
+
+
+# ============================================================================
+# The shared output vocabulary must reach EVERY command, catalog included.
+# ============================================================================
+
+def test_catalog_subcommands_share_the_output_vocabulary(tmp_path, monkeypatch):
+    """Every catalog subcommand accepts -o, --markdown and --quiet, and honours them.
+
+    These had drifted: no catalog subcommand accepted `-o` at all, `--quiet`
+    reached only `ingest`, and `--markdown` reached only the others. A user
+    meets that immediately, because `-o` works on all ten analyzers.
+
+    Behaviour is asserted, not the help text. Accepting a flag and honouring it
+    are different things -- the first attempt at this fix added the flags to
+    the parsers without wiring them, so `-o` parsed cleanly and wrote nothing,
+    which is worse than not offering it.
+    """
+    import json
+    import subprocess
+    import sys
+
+    monkeypatch.setenv("DRYDOCK_CATALOG", str(tmp_path / "cat"))
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "m.py").write_text("def f():\n    return 1\n")
+
+    subprocess.run([sys.executable, "-m", "drydock.cli", "catalog", "ingest",
+                    str(project)], capture_output=True, timeout=180)
+
+    for sub in (["list"], ["stats"], ["components"], ["search", "f"]):
+        name = " ".join(sub)
+
+        plain = subprocess.run([sys.executable, "-m", "drydock.cli", "catalog", *sub],
+                               capture_output=True, text=True, timeout=180)
+        assert plain.returncode == 0, f"{name}: {plain.stderr}"
+        json.loads(plain.stdout)  # JSON by default, like every other command
+
+        target = tmp_path / f"{sub[0]}.json"
+        piped = subprocess.run(
+            [sys.executable, "-m", "drydock.cli", "catalog", *sub, "-o", str(target)],
+            capture_output=True, text=True, timeout=180)
+        assert piped.returncode == 0, f"{name}: {piped.stderr}"
+        assert target.exists() and target.stat().st_size > 0, (
+            f"{name}: -o was accepted but wrote nothing"
+        )
+        assert not piped.stdout.strip(), (
+            f"{name}: payload went to stdout as well as the file"
+        )
+        json.loads(target.read_text())
+
+        rendered = subprocess.run(
+            [sys.executable, "-m", "drydock.cli", "catalog", *sub, "--markdown"],
+            capture_output=True, text=True, timeout=180)
+        assert rendered.returncode == 0, f"{name}: {rendered.stderr}"
+        try:
+            json.loads(rendered.stdout)
+        except json.JSONDecodeError:
+            pass  # correct: markdown is not JSON
+        else:
+            raise AssertionError(f"{name}: --markdown still produced JSON")

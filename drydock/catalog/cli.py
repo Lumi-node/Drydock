@@ -211,6 +211,23 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Catalog root (default: ~/.drydock; can also use DRYDOCK_CATALOG env var)",
     )
 
+    # One vocabulary, applied after every subparser is built rather than
+    # inside each one. Adding these per-subcommand is exactly how they drifted:
+    # no catalog subcommand accepted `-o` at all, and `--quiet` reached only
+    # `ingest` while `--markdown` reached only the others. A user meets that in
+    # their first minute, because `-o` works on all ten analyzers.
+    for sub in subparsers.choices.values():
+        have = {a.dest for a in sub._actions}
+        if "output" not in have:
+            sub.add_argument("--output", "-o", metavar="FILE",
+                             help="Write to FILE instead of stdout")
+        if "markdown" not in have:
+            sub.add_argument("--markdown", "-m", action="store_true",
+                             help="Render for humans (default: JSON)")
+        if "quiet" not in have:
+            sub.add_argument("--quiet", "-q", action="store_true",
+                             help="Suppress progress output on stderr")
+
     return parser
 
 
@@ -297,6 +314,19 @@ def _format_search(hits: list) -> str:
     return "\n".join(lines)
 
 
+
+def _emit(args, text: str) -> None:
+    """Send a payload to --output if given, otherwise stdout.
+
+    Every handler goes through here. Adding `--output` to the parsers without
+    this is the dead-flag bug in miniature: the flag parsed, was accepted, and
+    did nothing -- which is worse than not offering it, because the caller
+    believes the file was written.
+    """
+    write_output(text, getattr(args, "output", None),
+                 Reporter(quiet=getattr(args, "quiet", False)))
+
+
 def _cmd_ingest(args) -> int:
     """Execute the ingest subcommand."""
     catalog = Catalog(args.catalog or None)
@@ -334,7 +364,7 @@ def _cmd_ingest(args) -> int:
             for phase, error in result.failures.items():
                 reporter.warn(f"{phase}: {error}")
 
-        print(dumps({
+        _emit(args, dumps({
             "repo_id": result.repo_id,
             "components_recorded": result.components_recorded,
             "components_stored": result.components_stored,
@@ -355,7 +385,7 @@ def _cmd_list(args) -> int:
     try:
         repos = catalog.repos()
         if not args.markdown:
-            print(dumps([{
+            _emit(args, dumps([{
                 "id": r.id,
                 "name": r.name,
                 "source": r.source,
@@ -365,7 +395,7 @@ def _cmd_list(args) -> int:
                 "file_count": r.file_count,
             } for r in repos]))
         else:
-            print(_format_list(repos))
+            _emit(args, _format_list(repos))
         return EXIT_OK
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -393,7 +423,7 @@ def _cmd_show(args) -> int:
         facts = catalog.facts(repo_id=repo.id)
 
         if not args.markdown:
-            print(dumps({
+            _emit(args, dumps({
                 "repo": {
                     "id": repo.id,
                     "name": repo.name,
@@ -465,7 +495,7 @@ def _cmd_components(args) -> int:
         )
 
         if not args.markdown:
-            print(dumps([{
+            _emit(args, dumps([{
                 "id": c.id,
                 "repo_id": c.repo_id,
                 "name": c.name,
@@ -478,7 +508,7 @@ def _cmd_components(args) -> int:
                 "summary": c.summary,
             } for c in components]))
         else:
-            print(_format_components(components, catalog.root))
+            _emit(args, _format_components(components, catalog.root))
         return EXIT_OK
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -498,7 +528,7 @@ def _cmd_search(args) -> int:
         )
 
         if not args.markdown:
-            print(dumps([{
+            _emit(args, dumps([{
                 "subject_id": h.subject_id,
                 "subject_kind": h.subject_kind,
                 "repo_id": h.repo_id,
@@ -507,7 +537,7 @@ def _cmd_search(args) -> int:
                 "rank": h.rank,
             } for h in hits]))
         else:
-            print(_format_search(hits))
+            _emit(args, _format_search(hits))
         return EXIT_OK
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -546,7 +576,7 @@ def _cmd_diagram(args) -> int:
         )
 
         if not args.markdown:
-            print(dumps({
+            _emit(args, dumps({
                 "repo_id": repo.id,
                 "diagram_kind": args.kind,
                 "mermaid": mermaid_text,
@@ -568,9 +598,9 @@ def _cmd_stats(args) -> int:
     try:
         stats = catalog.stats()
         if not args.markdown:
-            print(dumps(stats))
+            _emit(args, dumps(stats))
         else:
-            print(_format_stats(stats))
+            _emit(args, _format_stats(stats))
         return EXIT_OK
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -613,7 +643,7 @@ def _cmd_forget(args) -> int:
         result = catalog.forget(repo.id, delete_content=delete_content)
 
         if not args.markdown:
-            print(dumps({
+            _emit(args, dumps({
                 "repo_id": repo.id,
                 "repo_name": repo.name,
                 "components_removed": result["components"],
