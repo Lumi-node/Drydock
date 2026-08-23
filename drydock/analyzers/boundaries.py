@@ -32,6 +32,18 @@ class _Cluster:
     external_dependents: frozenset[FileId]
 
 
+def rank_bridges(bridges: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Order bridge files most-connected first, with a total order.
+
+    The key must be total. Sorting on `total_connections` alone left equally
+    connected files in whatever order the walk produced -- and since the caller
+    keeps only the top thirty, that silently returned a different set of files
+    from one run to the next. Adding the path as a tie-break makes the result a
+    function of the input alone.
+    """
+    return sorted(bridges, key=lambda b: (-b["total_connections"], b["file"]))
+
+
 class BoundariesAnalyzer:
     """Detects natural component boundaries in a codebase.
 
@@ -512,7 +524,11 @@ class BoundariesAnalyzer:
 
         bridges: list[dict[str, Any]] = []
 
-        for fid in graph["all_files"]:
+        # `all_files` is a set. Iterating it raw made the insertion order of
+        # `bridges` vary between runs, and the tie-break below is by connection
+        # count alone -- so `bridges[:30]` silently kept a different thirty
+        # files each time. Line 303 already sorts for exactly this reason.
+        for fid in sorted(graph["all_files"]):
             # Find connected files (neighbors)
             neighbors: set[FileId] = set()
             neighbors.update(forward.get(fid, []))
@@ -536,8 +552,7 @@ class BoundariesAnalyzer:
                     "total_connections": len(neighbors),
                 })
 
-        # Sort by total connections
-        bridges.sort(key=lambda b: b["total_connections"], reverse=True)
+        bridges = rank_bridges(bridges)
 
         return {
             "total": len(bridges),

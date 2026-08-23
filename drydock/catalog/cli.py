@@ -14,6 +14,7 @@ from typing import Sequence
 
 from .store import Catalog, default_root
 from ..core.output import Reporter, dumps, write_output
+from ..diagram.mermaid import DIAGRAM_KINDS
 
 __all__ = ["main"]
 
@@ -157,7 +158,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     diag_parser.add_argument(
         "--kind", metavar="KIND", default="layers",
-        help="Diagram kind (layers, packages, seam)",
+        choices=DIAGRAM_KINDS,
+        help=f"Diagram kind ({', '.join(DIAGRAM_KINDS)})",
     )
     diag_parser.add_argument(
         "--seam", metavar="CONTRACT", default="",
@@ -575,13 +577,13 @@ def _cmd_diagram(args) -> int:
             print(f"error: repository not found: {args.repo}", file=sys.stderr)
             return EXIT_USAGE
 
-        try:
-            from ..diagram.mermaid import diagram_repo
-        except ImportError:
-            print("error: diagram module not available", file=sys.stderr)
-            return EXIT_ERROR
+        # `drydock.diagram` ships with the package -- it is not optional, and
+        # the ImportError guard that used to sit here reported "diagram module
+        # not available" for a module that was present and importable, hiding
+        # the real cause (the function it imported did not exist) for the whole
+        # life of this subcommand.
+        from ..diagram.mermaid import diagram_repo
 
-        # Generate diagram
         mermaid_text = diagram_repo(
             repo.id,
             kind=args.kind,
@@ -589,14 +591,18 @@ def _cmd_diagram(args) -> int:
             catalog=catalog,
         )
 
-        if not args.markdown:
+        # Both branches go through `_emit`, so `-o` works in either mode. The
+        # markdown branch used to `print` directly, which silently dropped the
+        # output file -- the same bug the other catalog subcommands were fixed
+        # for, still here because this command never ran.
+        if args.markdown:
+            _emit(args, mermaid_text)
+        else:
             _emit(args, dumps({
                 "repo_id": repo.id,
                 "diagram_kind": args.kind,
                 "mermaid": mermaid_text,
             }))
-        else:
-            print(mermaid_text)
 
         return EXIT_OK
     except Exception as exc:
