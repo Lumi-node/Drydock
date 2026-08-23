@@ -305,7 +305,13 @@ def _depths(graph: DependencyGraph) -> dict[FileId, int]:
             return depth[node]
         if node in on_stack:
             return 0  # cycle: stop rather than recurse forever
-        below = [resolve(m, on_stack | {node}) for m in adj.get(node, ())]
+        # Sorted, not raw set order. Neighbour order decides which node in a
+        # cycle gets depth 0 (the `on_stack` break above), and `resolve`
+        # memoizes that choice -- so with set iteration the layer count of any
+        # project containing a cycle changed between runs as string hashing
+        # changed. Drydock itself is acyclic, which is why testing the tool on
+        # its own source never showed it.
+        below = [resolve(m, on_stack | {node}) for m in sorted(adj.get(node, ()))]
         value = 1 + max(below) if below else 0
         depth[node] = value
         return value

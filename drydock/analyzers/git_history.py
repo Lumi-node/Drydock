@@ -479,6 +479,22 @@ class GitHistoryAnalyzer:
 
         return {f: authors for f, authors in sorted(file_authors.items())}
 
+    STABLE_MAX_CHANGES = 2
+    """At most this many changes in the window means stable, whatever else the
+    repository is doing. Absolute, because "this file barely moved" is an
+    absolute claim."""
+
+    MIN_BUSY_CHANGES = 5
+    """Floor for the busy line, so a quiet repository cannot manufacture hot
+    files out of one or two commits."""
+
+    @staticmethod
+    def _busy_threshold(counts: list[int]) -> int:
+        """Where "busy" starts: the 75th percentile, never below the floor."""
+        ordered = sorted(counts)
+        p75 = ordered[min(len(ordered) - 1, (len(ordered) * 3) // 4)]
+        return max(GitHistoryAnalyzer.MIN_BUSY_CHANGES, p75)
+
     def _categorize_files(
         self,
         file_changes: dict[str, int],
@@ -490,40 +506,57 @@ class GitHistoryAnalyzer:
         - hot: high change frequency, many authors
         - stable: low change frequency (good extraction candidates)
         - volatile: high changes, few authors (concentrated risk)
+        - moderate: neither quiet nor busy
         - single_owner: maintained by exactly one author
+
+        Churn is judged in absolute terms, against a busy line drawn from the
+        distribution. It used to be judged as `changes / max_changes`, purely
+        relative, which inverted the whole analysis on any quiet repository:
+        with a 90-day maximum of 3 changes, a file touched *once* scored 0.33,
+        cleared the `> 0.3` bar and was reported as "high changes, concentrated
+        risk". On Drydock that labelled 87 files volatile and found zero stable
+        ones -- from the analyzer whose entire purpose is finding stable
+        extraction candidates.
+
+        The old bands also left a dead zone: a ratio between 0.1 and 0.3 fell
+        into no category, so the counts never summed to the number of files
+        analysed. `moderate` closes it, and the four churn categories are now
+        exhaustive and mutually exclusive.
         """
         if not file_changes:
             return {
                 "hot": [],
                 "stable": [],
                 "volatile": [],
+                "moderate": [],
                 "single_owner": [],
             }
 
-        max_changes = max(file_changes.values())
+        busy = self._busy_threshold(list(file_changes.values()))
 
         categories: dict[str, list[tuple]] = {
             "hot": [],
             "stable": [],
             "volatile": [],
+            "moderate": [],
             "single_owner": [],
         }
 
         for filepath, changes in file_changes.items():
             # Count distinct authors; unknown = 0
             author_count = len(file_authors.get(filepath, set()))
-            change_ratio = changes / max_changes
 
-            # Categorization logic
-            if change_ratio > 0.3 and author_count > 2:
-                # High changes, many authors
-                categories["hot"].append((filepath, changes, author_count))
-            elif change_ratio < 0.1:
-                # Low changes = stable for extraction
+            if changes <= self.STABLE_MAX_CHANGES:
+                # Barely touched in the window: safe to lift out.
                 categories["stable"].append((filepath, changes, author_count))
-            elif change_ratio > 0.3 and author_count <= 2:
-                # High changes, few authors = risky
-                categories["volatile"].append((filepath, changes, author_count))
+            elif changes >= busy:
+                if author_count > 2:
+                    categories["hot"].append((filepath, changes, author_count))
+                else:
+                    # Busy and concentrated in few hands.
+                    categories["volatile"].append((filepath, changes, author_count))
+            else:
+                categories["moderate"].append((filepath, changes, author_count))
 
             # Single-owner tracking (orthogonal to above)
             if author_count == 1:

@@ -68,7 +68,7 @@ graph LR
 ### Seam Diagrams — "Which modules implement this contract?"
 
 ```
-drydock diagram /project/path --kind seams --seam "IProcessor"
+drydock diagram /project/path --kind seam --seam src/processing/base.py
 ```
 
 Shows a single contract and all its implementations, plus their dependencies. Arrows point **at the contract**, not the reverse — implementers depend on the seam, not the other way around.
@@ -180,7 +180,8 @@ You still get the essential structure; less-connected modules aren't shown but t
 drydock diagram /project --kind layers --markdown
 
 # Pipe to mermaid-cli for PNG
-drydock diagram /project --kind layers --markdown | mmdc -i /dev/stdin -o diagram.png
+drydock diagram /project --kind layers --markdown -o layers.md
+mmdc -i layers.md -o layers.png
 
 # Or paste into GitHub Markdown / Notion / Mermaid Live Editor
 ```

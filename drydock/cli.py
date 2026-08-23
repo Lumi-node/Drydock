@@ -46,6 +46,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("       drydock extract <project_path> [selection] [options]")
         print("       drydock extract --help")
         print("       drydock catalog <subcommand> [options]")
+        print("       drydock diagram <project_path> [--kind KIND]")
         print("       drydock catalog --help")
         print("       drydock list | languages | mcp\n")
         _print_analyzers()
@@ -81,6 +82,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .catalog.cli import main as catalog_main
 
         return catalog_main(rest)
+
+    if command == "diagram":
+        from .diagram.cli import main as diagram_main
+
+        return diagram_main(rest)
 
     analyzers = available()
     analyzer = analyzers.get(command)

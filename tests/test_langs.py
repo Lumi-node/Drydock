@@ -345,6 +345,8 @@ class TestRustParser:
         # Walk all source files and parse them
         # A loop over an empty collection asserts nothing.
         assert ctx.walk.files, "nothing to check: ctx.walk.files was empty"
+        checked = 0
+        unparseable: list[str] = []
         for sf in ctx.walk.files:
             if sf.lang is None:
                 continue
@@ -357,14 +359,30 @@ class TestRustParser:
             if source is None:
                 continue
 
+            # A parser may legitimately choke on a fragment, so parse errors
+            # are tolerated -- but the assertion must not be. This block used
+            # to be wrapped in `except Exception: pass`, and AssertionError is
+            # an Exception, so the suite's only cross-cutting invariant ate its
+            # own failure and could never fail. Catch what the parser raises,
+            # never what the assertion raises.
             try:
                 imports = parser.imports(source, sf.id)
-                for imp in imports:
-                    assert " " not in imp.raw, \
-                        f"Bug B regression: ImportRef.raw contains space in {sf.id}: {imp.raw}"
-            except Exception:
-                # Some parsers may fail on partial/test code; that's OK
-                pass
+            except Exception as exc:  # noqa: BLE001 - parser robustness, not ours
+                unparseable.append(f"{sf.id}: {type(exc).__name__}: {exc}")
+                continue
+
+            for imp in imports:
+                assert " " not in imp.raw, (
+                    f"Bug B regression: ImportRef.raw contains a space in "
+                    f"{sf.id}: {imp.raw!r}"
+                )
+                checked += 1
+
+        # Without this the invariant is vacuous whenever the fixture stops
+        # producing imports -- which is exactly how it would rot back into the
+        # no-op it used to be.
+        assert checked, f"nothing to check: no imports parsed (errors: {unparseable})"
+        assert not unparseable, f"parsers failed on fixture files: {unparseable}"
 
 
 class TestLanguageRegistry:

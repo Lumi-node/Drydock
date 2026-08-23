@@ -436,3 +436,81 @@ def _empty_diagram(reason: str) -> str:
         f"    empty[\"{_escape_label(reason)}\"]",
     ]
     return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
+# Catalog entry point
+# --------------------------------------------------------------------------
+
+DIAGRAM_KINDS = ("layers", "packages", "seam")
+"""The kinds `diagram_repo` accepts. `catalog diagram --kind` validates against
+this, so the help text, the error message and the dispatch cannot drift apart."""
+
+
+def diagram_repo(
+    repo_id: str,
+    *,
+    kind: str = "layers",
+    seam: str | None = None,
+    catalog: Any,
+) -> str:
+    """Render a diagram for a repository held in the catalog.
+
+    The single entry point `drydock catalog diagram` calls. It existed as an
+    import in the catalog CLI from the day that subcommand shipped, but was
+    never written, so the command failed for every input with "diagram module
+    not available" -- a message that blamed a module which was present and
+    importable the whole time. The generators below were unit-tested and
+    correct; nothing reached them.
+
+    Diagrams need a dependency graph, and the catalog stores facts rather than
+    graphs, so the repository is re-analyzed from the `source` path recorded at
+    ingest. That path can be gone by the time anyone asks for a diagram, which
+    is an ordinary outcome here, not an exception: it comes back as a diagram
+    saying so, because the caller renders whatever this returns.
+    """
+    from pathlib import Path
+
+    from ..arch.graph import build_graph
+    from ..core.registry import AnalysisContext
+
+    repos = [r for r in catalog.repos() if r.id == repo_id]
+    if not repos:
+        return _empty_diagram(f"No repository {repo_id} in the catalog")
+    repo = repos[0]
+
+    if kind not in DIAGRAM_KINDS:
+        raise ValueError(
+            f"unknown diagram kind {kind!r}; choose one of {', '.join(DIAGRAM_KINDS)}"
+        )
+
+    root = Path(repo.source)
+    if not root.is_dir():
+        return _empty_diagram(
+            f"Source path for {repo.name} is no longer readable: {repo.source}"
+        )
+
+    ctx = AnalysisContext(root)
+    graph = build_graph(ctx)
+
+    if kind == "layers":
+        return layer_diagram(graph)
+    if kind == "packages":
+        return package_diagram(graph)
+
+    from ..arch.seams import find_seams
+
+    seams = find_seams(ctx, graph)
+    if not seams:
+        return _empty_diagram(f"No contract-shaped seams found in {repo.name}")
+    if seam:
+        matches = [s for s in seams if s.contract == seam]
+        if not matches:
+            raise ValueError(
+                f"no seam with contract {seam!r}; "
+                f"candidates: {', '.join(s.contract for s in seams[:5])}"
+            )
+        chosen = matches[0]
+    else:
+        chosen = seams[0]
+    return seam_diagram(ctx, graph, chosen)
