@@ -370,7 +370,21 @@ def _cmd_ingest(args) -> int:
             "components_stored": result.components_stored,
             "facts_recorded": result.facts_recorded,
             "capabilities_recorded": result.capabilities_recorded,
+            "failures": result.failures,
         }))
+
+        # Nothing recorded *and* something failed means the ingest did not do
+        # its job, so it must not report success -- a scripted run would go
+        # green over an empty catalog. Found by ingesting under a read-only
+        # HOME: the catalog could not be created, every phase failed, and this
+        # returned 0. An empty repo with no failures is still a clean exit.
+        if result.failures and result.components_recorded == 0:
+            print(
+                "error: ingest recorded nothing; "
+                + "; ".join(f"{phase}: {err}" for phase, err in result.failures.items()),
+                file=sys.stderr,
+            )
+            return EXIT_ERROR
         return EXIT_OK
     except Exception as exc:
         print(f"error: ingest failed: {exc}", file=sys.stderr)
@@ -592,6 +606,21 @@ def _cmd_diagram(args) -> int:
         catalog.close()
 
 
+def _unwritable_catalog_message(catalog, exc: Exception) -> str:
+    """Say what to do, not just which errno.
+
+    The default catalog lives under $HOME, which is not writable in a lot of
+    real environments -- CI runners, containers run as a non-root user, locked
+    down workstations. A bare "Permission denied: '/rohome/.drydock'" does not
+    tell anyone that `--catalog` and `DRYDOCK_CATALOG` exist.
+    """
+    return (
+        f"error: cannot use the catalog at {catalog.root}: {exc}\n"
+        "hint: choose a writable location with --catalog PATH "
+        "or the DRYDOCK_CATALOG environment variable"
+    )
+
+
 def _cmd_stats(args) -> int:
     """Execute the stats subcommand."""
     catalog = Catalog(args.catalog or None)
@@ -602,6 +631,9 @@ def _cmd_stats(args) -> int:
         else:
             _emit(args, _format_stats(stats))
         return EXIT_OK
+    except PermissionError as exc:
+        print(_unwritable_catalog_message(catalog, exc), file=sys.stderr)
+        return EXIT_ERROR
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR

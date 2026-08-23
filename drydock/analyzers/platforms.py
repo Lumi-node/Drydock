@@ -15,21 +15,14 @@ Key improvements over pre-0.2:
 from __future__ import annotations
 
 import json
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
 from ..core.registry import AnalysisContext, Option
+from ..core.toml import load_toml
 
 __all__ = ["PlatformsAnalyzer"]
-
-# Try to import tomllib (Python 3.11+), fall back gracefully for 3.10
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    tomllib = None  # type: ignore[assignment]
-
 
 @dataclass(frozen=True, slots=True)
 class _PlatformDetection:
@@ -528,13 +521,15 @@ class PlatformsAnalyzer:
                         if value:
                             return str(value), marker_file
                 elif marker_type == "toml":
-                    if tomllib is not None:
-                        with open(marker_path, "rb") as f:
-                            data = tomllib.load(f)
-                        if json_path:
-                            value = self._traverse_dict(data, json_path)
-                            if value:
-                                return str(value), marker_file
+                    # `load_toml` returns None when no TOML reader is
+                    # available -- on 3.10 the module-level guard used to be
+                    # `sys.version_info >= (3, 11)`, so an installed `tomli`
+                    # went unused and every TOML version marker was skipped.
+                    data = load_toml(marker_path)
+                    if data is not None and json_path:
+                        value = self._traverse_dict(data, json_path)
+                        if value:
+                            return str(value), marker_file
             except Exception:
                 pass
 

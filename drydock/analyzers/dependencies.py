@@ -18,6 +18,7 @@ from typing import Any, Mapping
 from ..core.models import FileId
 from ..core.output import to_jsonable
 from ..core.registry import AnalysisContext, Option
+from ..core.toml import loads_toml
 
 __all__ = ["DependenciesAnalyzer"]
 
@@ -311,25 +312,18 @@ class DependenciesAnalyzer:
                 if not src:
                     continue
 
-                # Try tomllib (Python 3.11+)
-                try:
-                    import tomllib
-
-                    data = tomllib.loads(src)
-                except ImportError:
-                    # Fallback for Python 3.10
-                    try:
-                        import tomli as tomllib
-
-                        data = tomllib.loads(src)
-                    except ImportError:
-                        # Last resort: regex parsing
-                        data = {}
-                        for line in src.split("\n"):
-                            m = re.match(r'^([a-z0-9_\-]+)\s*=', line, re.I)
-                            if m:
-                                pkg = m.group(1)
-                                reqs[pkg.lower()] = ""
+                # A real parse when any TOML reader exists, otherwise the
+                # line-regex approximation below. `loads_toml` centralises the
+                # "which reader, if any" question -- see drydock/core/toml.py.
+                data = loads_toml(src)
+                if data is None:
+                    # Last resort: regex parsing
+                    data = {}
+                    for line in src.split("\n"):
+                        m = re.match(r'^([a-z0-9_\-]+)\s*=', line, re.I)
+                        if m:
+                            pkg = m.group(1)
+                            reqs[pkg.lower()] = ""
 
                 # Extract from [project] dependencies
                 if "project" in data and "dependencies" in data["project"]:
