@@ -19,6 +19,7 @@ from typing import Any, Mapping
 
 from ..core.models import Class, Constant, Export, FileId, Func, SourceFile, Symbols, TypeDef
 from ..core.registry import AnalysisContext, Option
+from ..core.toml import load_toml
 from ..core.output import Reporter
 
 __all__ = ["CodemapAnalyzer"]
@@ -293,15 +294,14 @@ class CodemapAnalyzer:
         # Check pyproject.toml for [project.scripts] and [project.entry-points]
         pyproject_path = root / "pyproject.toml"
         if pyproject_path.exists():
-            try:
-                try:
-                    import tomllib
-                except ImportError:
-                    import tomli as tomllib  # type: ignore
-
-                with open(pyproject_path, "rb") as f:
-                    data = tomllib.load(f)
-
+            # `load_toml` returns None when no TOML parser exists (Python
+            # 3.10 without the optional backport) instead of raising. The
+            # guarded import used to live here, and the `except` below listed
+            # only (OSError, ValueError) -- which does not catch
+            # ModuleNotFoundError -- so this analyzer crashed outright on a
+            # clean 3.10 install.
+            data = load_toml(pyproject_path)
+            if data is not None:
                 project = data.get("project", {})
                 if "scripts" in project:
                     for name, value in project["scripts"].items():
@@ -321,21 +321,12 @@ class CodemapAnalyzer:
                                     {"path": entry_path, "source": value[:60]}
                                 )
                                 seen.add(entry_path)
-            except (OSError, ValueError):
-                pass
 
         # Check Cargo.toml for [[bin]]
         cargo_path = root / "Cargo.toml"
         if cargo_path.exists():
-            try:
-                try:
-                    import tomllib
-                except ImportError:
-                    import tomli as tomllib  # type: ignore
-
-                with open(cargo_path, "rb") as f:
-                    data = tomllib.load(f)
-
+            data = load_toml(cargo_path)
+            if data is not None:
                 if "bin" in data:
                     for bin_entry in data["bin"]:
                         if "path" in bin_entry:
@@ -346,8 +337,6 @@ class CodemapAnalyzer:
                                     {"path": bin_path, "source": f"Cargo.toml [[bin]] {bin_name}"}
                                 )
                                 seen.add(bin_path)
-            except (OSError, ValueError):
-                pass
 
         return entry_points
 
