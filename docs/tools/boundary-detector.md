@@ -11,17 +11,18 @@ This is "one command that tells you where to cut."
 ### CLI
 
 ```bash
-python boundary_detector.py <project_path>
-python boundary_detector.py <project_path> --output boundaries.json
-python boundary_detector.py <project_path> --markdown
-python boundary_detector.py <project_path> --min-cluster 3
-python boundary_detector.py <project_path> --compact
+drydock boundaries <project_path>
+drydock boundaries <project_path> --output boundaries.json
+drydock boundaries <project_path> --markdown
+drydock boundaries <project_path> --min-cluster 3
+drydock boundaries <project_path> --compact
 ```
 
 ### MCP
 
 ```
-drydock_boundaries(project_path: str, min_cluster: int = 2) -> str
+drydock_boundaries(project_path: str, min_cluster: int = 2, max_cluster_split: int = 15,
+                   include_external: bool = False, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns boundaries and component risk analysis as JSON.

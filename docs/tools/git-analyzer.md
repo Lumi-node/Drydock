@@ -9,11 +9,11 @@ Analyze git history for extraction insights. Examines git history to understand 
 ### CLI
 
 ```bash
-python git_analyzer.py <repo_path>
-python git_analyzer.py <repo_path> --output history.json
-python git_analyzer.py <repo_path> --days 180
-python git_analyzer.py <repo_path> --json
-python git_analyzer.py <repo_path> --output history.md
+drydock git <repo_path>
+drydock git <repo_path> --output history.json
+drydock git <repo_path> --days 180
+drydock git <repo_path> --markdown
+drydock git <repo_path> --markdown --output history.md
 ```
 
 ### MCP
@@ -172,7 +172,6 @@ Note: No MCP tool for git_analyzer. Use CLI only.
 | `repo_path` | positional | required | Path to git repository |
 | `--output`, `-o` | string | stdout | Output file path |
 | `--days`, `-d` | int | 365 | Days of history to analyze |
-| `--json` | flag | false | Output as JSON |
 
 ## Requirements
 

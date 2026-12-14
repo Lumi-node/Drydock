@@ -19,10 +19,10 @@ Default output is JSON. Add `--markdown` or `-m` for human-readable format.
 ### MCP
 
 ```
-drydock_dependencies(project_path: str) -> str
+drydock_dependencies(project_path: str, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
-Returns dependency analysis as JSON by default. Pass `markdown=true` for human-readable output.
+Returns dependency analysis as JSON by default. Use the command line with `--markdown` for human-readable output.
 
 ## Example Output
 

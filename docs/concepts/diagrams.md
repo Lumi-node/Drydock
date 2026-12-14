@@ -1,13 +1,18 @@
 # Diagrams: Dependency Visualization
 
-Drydock generates four kinds of Mermaid diagrams, each answering a different architectural question. All output is deterministic, safe to share, and bounded to stay legible.
+Drydock generates four kinds of Mermaid diagrams, each answering a different architectural question. Three are available from the command line, through `drydock catalog diagram` on a project already ingested into the catalog (the diagram is rebuilt from the source path the catalog recorded, so that path must still exist); the component diagram is available from Python only. Output is deterministic and bounded to stay legible.
+
+```bash
+drydock catalog ingest /project/path
+drydock catalog diagram project-name --kind layers --markdown
+```
 
 ## Four Diagram Kinds
 
 ### Layer Diagrams — "How are modules stacked?"
 
 ```
-drydock diagram /project/path --kind layers
+drydock catalog diagram project-name --kind layers
 ```
 
 Renders topological dependency levels as horizontal bands. Modules sink to lower levels if they have no load-time dependencies; modules rise if they import from others. Edges flow downward, showing stability order.
@@ -40,7 +45,7 @@ graph TD
 ### Package Diagrams — "How do packages couple?"
 
 ```
-drydock diagram /project/path --kind packages
+drydock catalog diagram project-name --kind packages
 ```
 
 Collapses modules into directories (packages). Shows cross-package dependencies, not within-package. Each node is a directory; edges represent one package depending on another.
@@ -68,7 +73,7 @@ graph LR
 ### Seam Diagrams — "Which modules implement this contract?"
 
 ```
-drydock diagram /project/path --kind seams --seam "IProcessor"
+drydock catalog diagram project-name --kind seam --seam path/to/contract.py
 ```
 
 Shows a single contract and all its implementations, plus their dependencies. Arrows point **at the contract**, not the reverse — implementers depend on the seam, not the other way around.
@@ -99,8 +104,8 @@ graph TD
 
 ### Component Diagrams — "What's inside this component?"
 
-```
-drydock diagram /project/path --kind components
+```python
+from drydock.diagram import component_diagram   # see "Diagram Kinds in API" below
 ```
 
 Shows modules and dependencies within a single extracted component. Useful for verifying that extraction didn't miss dependencies or inadvertently included external modules.
@@ -122,7 +127,7 @@ Shows modules and dependencies within a single extracted component. Useful for v
 
 **Problem:** A label with a quote `"` cannot be escaped as `\"` — Mermaid treats backslash as literal.
 
-**Solution:** Labels use HTML entities (`#quot;` for quotes, `#lt;` and `#gt;` for angle brackets). Verified against `mermaid-cli` 11.16.
+**Solution:** Labels use HTML entities (`#quot;` for quotes, `#lt;` and `#gt;` for angle brackets).
 
 ```
 WRONG:  label["say \"hello\""]    ← Parse error
@@ -177,10 +182,10 @@ You still get the essential structure; less-connected modules aren't shown but t
 
 ```bash
 # Output Mermaid source
-drydock diagram /project --kind layers --markdown
+drydock catalog diagram project-name --kind layers --markdown
 
 # Pipe to mermaid-cli for PNG
-drydock diagram /project --kind layers --markdown | mmdc -i /dev/stdin -o diagram.png
+drydock catalog diagram project-name --kind layers --markdown | mmdc -i /dev/stdin -o diagram.png
 
 # Or paste into GitHub Markdown / Notion / Mermaid Live Editor
 ```
@@ -192,7 +197,7 @@ drydock diagram /project --kind layers --markdown | mmdc -i /dev/stdin -o diagra
 npm install -g @mermaid-js/mermaid-cli
 
 # Generate and export
-drydock diagram /project --kind layers --markdown | \
+drydock catalog diagram project-name --kind layers --markdown | \
   mmdc -i /dev/stdin -o diagram.svg
 ```
 
@@ -208,7 +213,7 @@ Embed diagram Mermaid in your project README or Wiki:
 ## Architecture
 
 ```mermaid
-<paste output from `drydock diagram ... --markdown` here>
+<paste output from `drydock catalog diagram ... --markdown` here>
 ```
 ````
 
@@ -235,7 +240,7 @@ Before assuming a bug:
 Module inclusion is based on the dependency graph, not your mental model. If a module appears:
 
 1. **Verify the import** — Search the source code for the import statement
-2. **Check if it's a test** — Did you exclude test files? Use `--include-tests=false`
+2. **Check if it's a test** — Test files are part of the graph; the diagram cannot exclude them
 3. **Check scope** — Is it in a language you disabled? Run `drydock languages` to see what's included
 
 ## Technical Details
@@ -247,10 +252,6 @@ Module inclusion is based on the dependency graph, not your mental model. If a m
 3. **Render diagram** — Call layer/package/seam/component function, emit Mermaid
 4. **Escape labels** — HTML-entity-escape special characters
 5. **Validate** — Ensure all edges reference declared nodes (test mode only)
-
-### Performance
-
-Diagram generation is typically sub-second for projects up to 500 modules. Larger projects may take a few seconds (mostly time spent computing metrics, not rendering Mermaid).
 
 ### Diagram Kinds in API
 
@@ -281,7 +282,7 @@ All functions return Mermaid source as a string (no fences).
 
 ## Validation
 
-All 48 generated diagrams in Drydock's regression suite (four diagram kinds, across eleven adversarial fixtures with cycles, empty modules, deep nesting, etc.) render cleanly through `mermaid-cli` 11.16.
+`tests/test_diagram_mermaid.py` checks that every emitted edge references a declared node, that distinct paths get distinct ids, that labels are escaped and that output is deterministic. The output has not been rendered through `mermaid-cli` by this repository's tests.
 
 ## See Also
 

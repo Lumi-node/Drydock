@@ -9,17 +9,18 @@ Returns file roles (source, test, config, docs, build), language breakdown, clas
 ### CLI
 
 ```bash
-python codemap.py <project_path>
-python codemap.py <project_path> --output codemap.json
-python codemap.py <project_path> --markdown --output codemap.md
-python codemap.py <project_path> --max-files 500
-python codemap.py <project_path> --compact
+drydock codemap <project_path>
+drydock codemap <project_path> --output codemap.json
+drydock codemap <project_path> --markdown --output codemap.md
+drydock codemap <project_path> --max-files 500
+drydock codemap <project_path> --compact
 ```
 
 ### MCP
 
 ```
-drydock_codemap(project_path: str, max_files: int = 2000) -> str
+drydock_codemap(project_path: str, max_depth: int | None = None, include_symbols: bool = True,
+                roles: str | None = None, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns code map as JSON.

@@ -204,12 +204,12 @@ Languages: python, typescript, go
 drydock catalog diagram repo_abc123 --kind layers
 ```
 
-Generates a Mermaid diagram of the repository's dependency structure.
+Generates a Mermaid diagram of the repository's dependency structure. The catalog stores no import graph, so the diagram is rebuilt by reading the source path recorded at ingest; if that path no longer exists the command exits with 1 and says so.
 
 **Diagram kinds:**
 - `layers` (default) — Topological levels showing dependency flow
 - `packages` — Package-level coupling and stability metrics
-- `seams` — Seam contracts and their implementations
+- `seam` (also accepted as `seams`) — one contract and its implementers; name it with `--seam path/to/contract.py`, or the best-ranked seam is drawn
 
 **Output (JSON):**
 ```json

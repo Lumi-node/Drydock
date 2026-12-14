@@ -9,15 +9,15 @@ A simple, fast tool that returns total files/directories, file type distribution
 ### CLI
 
 ```bash
-python structure_analyzer.py <project_path>
-python structure_analyzer.py <project_path> --output structure.json
-python structure_analyzer.py <project_path> --json
+drydock structure <project_path>
+drydock structure <project_path> --output structure.json
+drydock structure <project_path>
 ```
 
 ### MCP
 
 ```
-drydock_structure(project_path: str) -> str
+drydock_structure(project_path: str, top_n: int = 20, depth: int = 3, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns structure analysis as JSON.
@@ -108,4 +108,3 @@ Returns structure analysis as JSON.
 |------|------|---------|-------------|
 | `project_path` | positional | required | Path to project root |
 | `--output`, `-o` | string | stdout | Output file path |
-| `--json` | flag | false | Output as JSON (default for CLI) |

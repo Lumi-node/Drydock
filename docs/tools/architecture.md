@@ -19,7 +19,8 @@ Default output is JSON. Add `--markdown` or `-m` for human-readable format.
 ### MCP
 
 ```
-drydock_architecture(project_path: str) -> str
+drydock_architecture(project_path: str, only: str = "", include_metrics: bool = True,
+                     top: int = 15, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns architecture analysis as JSON by default.

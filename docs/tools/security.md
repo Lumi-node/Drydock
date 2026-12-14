@@ -150,7 +150,8 @@ drydock security <project_path> --markdown
 ```
 drydock_security(project_path: str, max_paths: int = 5, 
                  path_limit: int = 6, include_hashing: bool = False,
-                 include_test_modules: bool = False) -> str
+                 include_test_modules: bool = False,
+                 include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 ## Options

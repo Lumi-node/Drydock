@@ -43,7 +43,7 @@ python3 -m drydock.cli boundaries . -o boundaries.json
 ```
 
 No install is needed for the command line: run it from the clone with Python 3.10 or later.
-Here Drydock reads its own repository (104 source files). The JSON below is that run,
+Here Drydock reads its own repository as of commit `83c0988` (104 source files; later commits add files, so a run on a newer checkout gives other counts). The JSON below is that run,
 trimmed to the summary, one of the 14 clusters, one of the 55 bridge files and the orphans:
 
 ```json
@@ -152,12 +152,14 @@ break. With `-o DIR` it writes the files as a package, with a `pyproject.toml`, 
 The MCP server needs Drydock installed from the clone, with the `mcp` extra:
 
 ```bash
-pip install -e ".[mcp]" "mcp<2"
+pip install -e ".[mcp]"
 ```
 
-Keep the `"mcp<2"`. The server is written for version 1 of the `mcp` package, and version 2
-removed the module it uses (`mcp.server.fastmcp`). Without the pin, pip installs 2.x and the
-server exits with an error at start. Checked on 2026-12-11: `mcp` 1.30.0 works, 2.3.0 does not.
+The server runs on `mcp` 1.x (1.30.0 tested) and on 2.x (2.3.0 tested), where
+`mcp.server.fastmcp` was renamed `mcp.server.mcpserver`. In both, an `initialize`, a
+`tools/list` (16 tools) and a `drydock_structure` call over stdio on a two-file directory
+returned a normal result; `tests/test_mcp_server.py` repeats that round trip, and is skipped
+when `mcp` is not installed.
 
 Register the server with Claude Code:
 
@@ -183,7 +185,7 @@ Then ask, for example, "Which parts of this project could be extracted?"; `drydo
 answers that. All 16 tools are listed [below](#tools).
 
 Alternative without installing Drydock: point the client at the script in the clone. The
-Python that runs it still needs `mcp` 1.x.
+Python that runs it still needs `mcp`.
 
 ```json
 {
@@ -294,6 +296,7 @@ python3 -m drydock.cli catalog ingest /path/to/project --store
 python3 -m drydock.cli catalog list --markdown
 python3 -m drydock.cli catalog components --markdown
 python3 -m drydock.cli catalog search "Parser"
+python3 -m drydock.cli catalog diagram Drydock --kind layers --markdown   # Mermaid source
 ```
 
 After `pip install -e .`, the command `drydock` does the same as `python3 -m drydock.cli`.
@@ -327,11 +330,11 @@ cluster tool), so `pip install drydock` installs the wrong thing. Install from t
 git clone https://github.com/Lumi-node/Drydock.git
 cd Drydock
 pip install -e .                   # the drydock command; no dependencies
-pip install -e ".[mcp]" "mcp<2"    # and the MCP server
-pip install -e ".[dev]"            # and pytest, to run the tests
+pip install -e ".[mcp]"            # and the MCP server
+pip install -e ".[dev]"            # and pytest and mcp, to run the tests
 ```
 
-Python 3.10 or later. The package itself has no dependencies; the MCP server needs `mcp` 1.x.
+Python 3.10 or later. The package itself has no dependencies; the MCP server needs `mcp` 1.30 or later.
 
 ## Extending it
 

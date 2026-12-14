@@ -9,16 +9,17 @@ An AI agent uses this to understand module boundaries—what can be imported, ca
 ### CLI
 
 ```bash
-python interface_extractor.py <project_path>
-python interface_extractor.py <project_path> --output interfaces.json
-python interface_extractor.py src/core/ --markdown
-python interface_extractor.py <project_path> --compact
+drydock interfaces <project_path>
+drydock interfaces <project_path> --output interfaces.json
+drydock interfaces src/core/ --markdown
+drydock interfaces <project_path> --compact
 ```
 
 ### MCP
 
 ```
-drydock_interfaces(project_path: str) -> str
+drydock_interfaces(project_path: str, min_members: int = 0, include_constants: bool = True,
+                   include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns public API surfaces as JSON.

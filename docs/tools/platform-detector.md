@@ -9,15 +9,15 @@ Detects Node.js, Python, Rust, Go, .NET, Java, Ruby, PHP with version informatio
 ### CLI
 
 ```bash
-python platform_detector.py <project_path>
-python platform_detector.py <project_path> --json
-python platform_detector.py <project_path> --output platforms.json
+drydock platforms <project_path>
+drydock platforms <project_path>
+drydock platforms <project_path> --output platforms.json
 ```
 
 ### MCP
 
 ```
-drydock_platforms(project_path: str) -> str
+drydock_platforms(project_path: str, max_depth: int = 3, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns platform detection results as JSON.
@@ -129,5 +129,4 @@ Version detection from: `composer.json`
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `project_path` | positional | required | Path to project root |
-| `--json` | flag | false | Output as JSON |
 | `--output`, `-o` | string | stdout | Output file path |

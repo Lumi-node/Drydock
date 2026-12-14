@@ -9,17 +9,18 @@ Use this first when dropped into an unfamiliar codebase. Returns enough informat
 ### CLI
 
 ```bash
-python context_compiler.py <project_path>
-python context_compiler.py <project_path> --output context.json
-python context_compiler.py <project_path> --output context.md --markdown
-python context_compiler.py <project_path> --skip-boundaries  # faster
-python context_compiler.py <project_path> --budget 5000      # max ~5000 lines
+drydock context <project_path>
+drydock context <project_path> --output context.json
+drydock context <project_path> --output context.md --markdown
+drydock context <project_path> --skip boundaries  # faster
+drydock context <project_path> --budget 5000      # max ~5000 lines
 ```
 
 ### MCP
 
 ```
-drydock_context(project_path: str, skip_boundaries: bool = False) -> str
+drydock_context(project_path: str, budget: int = 0, skip: str = "", include_docs: bool = True,
+               doc_lines: int = 60, include_tests: bool = True, max_files: int = 0) -> str
 ```
 
 Returns full project context as JSON.
@@ -153,5 +154,5 @@ Returns full project context as JSON.
 | `--output`, `-o` | string | stdout | Output file path |
 | `--markdown`, `-m` | flag | false | Output as Markdown instead of JSON |
 | `--compact`, `-c` | flag | false | Compact JSON (no indentation) |
-| `--skip-boundaries` | flag | false | Skip boundary detection for faster results |
-| `--budget` | int | 8000 | Target output budget in lines |
+| `--skip` | string | empty | Comma-separated sections to leave out, for example `boundaries` (faster) |
+| `--budget` | int | 0 | Target output size in lines; 0 means no limit |
