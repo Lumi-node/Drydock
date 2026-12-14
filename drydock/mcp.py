@@ -384,14 +384,32 @@ def _catalog_ingest(project_path: str, store: bool = False) -> str:
         return dumps({"error": f"{type(exc).__name__}: {exc}"})
 
 
-def build_server(name: str = "drydock"):
-    """Construct a FastMCP server exposing every registered analyzer."""
+def _server_class():
+    """The server class of the installed ``mcp`` package.
+
+    ``mcp`` 2.x renamed ``mcp.server.fastmcp.FastMCP`` to
+    ``mcp.server.mcpserver.MCPServer``; 1.x only has the old name. Both accept
+    the ``add_tool(fn, name=, description=)`` and ``run()`` calls used here.
+    """
     try:
-        from mcp.server.fastmcp import FastMCP
-    except ImportError as exc:  # pragma: no cover
+        from mcp.server.mcpserver import MCPServer  # mcp 2.x
+
+        return MCPServer
+    except ImportError:
+        pass
+    try:
+        from mcp.server.fastmcp import FastMCP  # mcp 1.x
+
+        return FastMCP
+    except ImportError as exc:
         raise SystemExit(
             "the MCP server needs the 'mcp' package: pip install 'drydock[mcp]'"
         ) from exc
+
+
+def build_server(name: str = "drydock"):
+    """Construct an MCP server exposing every registered analyzer."""
+    FastMCP = _server_class()
 
     blurb = "Software architecture analysis: map, decompose and extract codebases"
 
