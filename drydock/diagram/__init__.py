@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from .mermaid import (
     component_diagram,
+    diagram_repo,
     layer_diagram,
     package_diagram,
     seam_diagram,
 )
 
 __all__ = [
+    "diagram_repo",
     "layer_diagram",
     "package_diagram",
     "seam_diagram",

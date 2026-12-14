@@ -157,11 +157,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     diag_parser.add_argument(
         "--kind", metavar="KIND", default="layers",
-        help="Diagram kind (layers, packages, seam)",
+        choices=["layers", "packages", "seam", "seams"],
+        help="Diagram kind: layers, packages or seam (default: layers)",
     )
     diag_parser.add_argument(
         "--seam", metavar="CONTRACT", default="",
-        help="For seam diagrams, the contract to focus on",
+        help="For seam diagrams, the contract file to focus on (default: the best seam)",
     )
     diag_parser.add_argument(
         "--markdown", "-m", action="store_true",
@@ -575,19 +576,18 @@ def _cmd_diagram(args) -> int:
             print(f"error: repository not found: {args.repo}", file=sys.stderr)
             return EXIT_USAGE
 
-        try:
-            from ..diagram.mermaid import diagram_repo
-        except ImportError:
-            print("error: diagram module not available", file=sys.stderr)
-            return EXIT_ERROR
+        from ..diagram.mermaid import diagram_repo
 
-        # Generate diagram
-        mermaid_text = diagram_repo(
-            repo.id,
-            kind=args.kind,
-            seam=args.seam or None,
-            catalog=catalog,
-        )
+        try:
+            mermaid_text = diagram_repo(
+                repo.id,
+                kind=args.kind,
+                seam=args.seam or None,
+                catalog=catalog,
+            )
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
 
         if not args.markdown:
             _emit(args, dumps({

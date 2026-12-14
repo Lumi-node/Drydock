@@ -333,6 +333,62 @@ def component_diagram(
     return "\n".join(lines)
 
 
+DIAGRAM_KINDS = ("layers", "packages", "seam", "seams")
+
+
+def diagram_repo(repo_id: str, *, kind: str = "layers", seam: str | None = None,
+                 catalog: Any = None) -> str:
+    """Mermaid diagram of a catalog repository, rebuilt from its source path.
+
+    The catalog records where a repository was ingested from, not its import
+    graph, so the graph is rebuilt by reading that path again. Raises
+    ``ValueError`` when the kind is unknown, the recorded path no longer exists,
+    or the requested seam is not found.
+
+    ``kind`` is ``layers``, ``packages`` or ``seam`` (``seams`` is accepted too).
+    A seam diagram shows the contract named by ``seam`` (a path, or a path
+    suffix such as the file name), or the best-ranked seam when none is named.
+    """
+    from pathlib import Path
+
+    from ..arch.graph import build_graph
+    from ..arch.seams import find_seams
+
+    if kind not in DIAGRAM_KINDS:
+        raise ValueError(
+            f"unknown diagram kind {kind!r}; choose one of: layers, packages, seam"
+        )
+    record = catalog.repo(repo_id) if catalog is not None else None
+    if record is None:
+        raise ValueError(f"repository not found in the catalog: {repo_id}")
+    root = Path(record.source).expanduser()
+    if not root.is_dir():
+        raise ValueError(
+            f"the source of {record.name} is no longer at {record.source}; "
+            "ingest it again from its current location"
+        )
+
+    ctx = AnalysisContext(root)
+    graph = build_graph(ctx)
+    if kind == "layers":
+        return layer_diagram(graph)
+    if kind == "packages":
+        return package_diagram(graph)
+
+    seams = find_seams(ctx, graph)
+    if seam:
+        wanted = seam.replace("\\", "/")
+        chosen = [s for s in seams
+                  if s.contract == wanted or s.contract.endswith("/" + wanted)]
+        if not chosen:
+            raise ValueError(f"no seam with contract {seam!r} in {record.name}")
+    else:
+        chosen = seams
+        if not chosen:
+            return _empty_diagram("No seams found")
+    return seam_diagram(ctx, graph, chosen[0])
+
+
 # -- Helpers ------------------------------------------------------------------
 
 
